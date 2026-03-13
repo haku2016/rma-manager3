@@ -1,0 +1,2328 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RMA 관리 시스템</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0c10;
+    --surface: #12151c;
+    --surface2: #1a1e28;
+    --border: #252a38;
+    --border2: #2e3547;
+    --accent: #3b82f6;
+    --accent2: #1d4ed8;
+    --green: #10b981;
+    --yellow: #f59e0b;
+    --red: #ef4444;
+    --purple: #8b5cf6;
+    --orange: #f97316;
+    --text: #e2e8f0;
+    --text2: #94a3b8;
+    --text3: #64748b;
+    --mono: 'IBM Plex Mono', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'IBM Plex Sans KR', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+
+  header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; align-items: center; justify-content: space-between; height: 56px; position: sticky; top: 0; z-index: 100; }
+  .logo { display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 15px; font-weight: 500; letter-spacing: 0.05em; }
+  .logo-icon { width: 28px; height: 28px; background: var(--accent); border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #fff; }
+  .header-right { display: flex; align-items: center; gap: 8px; }
+  .header-stat { display: flex; align-items: center; gap: 6px; padding: 4px 10px; background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; font-size: 11px; font-family: var(--mono); white-space: nowrap; }
+  .header-stat .dot { width: 6px; height: 6px; border-radius: 50%; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1}50%{opacity:.4} }
+
+  .app { display: flex; flex: 1; overflow: hidden; }
+  nav { width: 210px; background: var(--surface); border-right: 1px solid var(--border); padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; flex-shrink: 0; }
+  .nav-section { font-size: 10px; font-family: var(--mono); color: var(--text3); letter-spacing: .1em; text-transform: uppercase; padding: 8px 8px 4px; margin-top: 8px; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 7px; cursor: pointer; font-size: 13.5px; color: var(--text2); transition: all .15s; border: 1px solid transparent; user-select: none; }
+  .nav-item:hover { background: var(--surface2); color: var(--text); }
+  .nav-item.active { background: rgba(59,130,246,.12); color: var(--accent); border-color: rgba(59,130,246,.2); }
+  .nav-icon { font-size: 15px; width: 18px; text-align: center; }
+  .nav-badge { margin-left: auto; background: var(--accent); color: #fff; font-size: 10px; font-family: var(--mono); padding: 1px 6px; border-radius: 10px; font-weight: 600; }
+
+  main { flex: 1; overflow: auto; padding: 24px; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  .page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+  .page-title { font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
+  .page-subtitle { font-size: 13px; color: var(--text3); margin-top: 2px; font-family: var(--mono); }
+
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 7px; font-size: 13px; font-family: 'IBM Plex Sans KR',sans-serif; font-weight: 500; cursor: pointer; border: none; transition: all .15s; white-space: nowrap; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent2); }
+  .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border2); }
+  .btn-secondary:hover { background: var(--border); }
+  .btn-danger { background: rgba(239,68,68,.15); color: var(--red); border: 1px solid rgba(239,68,68,.3); }
+  .btn-danger:hover { background: rgba(239,68,68,.25); }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+  /* 6-STATUS CARDS */
+  .stats-grid { display: grid; grid-template-columns: repeat(7,1fr); gap: 12px; margin-bottom: 24px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; position: relative; overflow: hidden; }
+  .stat-card::before { content:''; position: absolute; top:0; left:0; right:0; height:2px; background: var(--c, var(--accent)); }
+  .stat-label { font-size: 10px; color: var(--text3); font-family: var(--mono); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 8px; }
+  .stat-value { font-size: 26px; font-weight: 700; font-family: var(--mono); line-height: 1; margin-bottom: 4px; color: var(--c, var(--accent)); }
+  .stat-change { font-size: 10px; color: var(--text3); }
+
+  .table-container { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .table-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-bottom: 1px solid var(--border); gap: 12px; flex-wrap: wrap; }
+  .table-title { font-size: 14px; font-weight: 600; }
+  .table-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .search-box { display: flex; align-items: center; gap: 6px; background: var(--surface2); border: 1px solid var(--border2); border-radius: 7px; padding: 5px 10px; }
+  .search-box input { background: none; border: none; outline: none; color: var(--text); font-size: 13px; font-family: 'IBM Plex Sans KR',sans-serif; width: 120px; }
+  .search-box input::placeholder { color: var(--text3); }
+  select { background: var(--surface2); border: 1px solid var(--border2); border-radius: 7px; padding: 6px 10px; color: var(--text); font-size: 13px; font-family: 'IBM Plex Sans KR',sans-serif; outline: none; cursor: pointer; }
+  table { width: 100%; border-collapse: collapse; }
+  thead th { padding: 10px 14px; text-align: left; font-size: 11px; font-family: var(--mono); color: var(--text3); text-transform: uppercase; letter-spacing: .08em; border-bottom: 1px solid var(--border); font-weight: 500; white-space: nowrap; cursor: pointer; user-select: none; }
+  thead th:hover { color: var(--text2); }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background .1s; cursor: pointer; }
+  tbody tr:hover { background: var(--surface2); }
+  tbody tr:last-child { border-bottom: none; }
+  tbody td { padding: 11px 14px; font-size: 13px; vertical-align: middle; }
+  .rma-id { font-family: var(--mono); font-size: 12px; color: var(--accent); font-weight: 500; }
+
+  /* STATUS BADGES */
+  .badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; font-family: var(--mono); white-space: nowrap; }
+  .badge::before { content:''; width:5px; height:5px; border-radius:50%; background:currentColor; opacity:.8; }
+  .badge-입고     { background:rgba(59,130,246,.15);  color:#60a5fa; }
+  .badge-점검중   { background:rgba(245,158,11,.15);  color:#fbbf24; }
+  .badge-수리대기 { background:rgba(249,115,22,.15);  color:#fb923c; }
+  .badge-수리중   { background:rgba(139,92,246,.15);  color:#a78bfa; }
+  .badge-수리완료 { background:rgba(16,185,129,.15);  color:#34d399; }
+  .badge-청구완료 { background:rgba(100,116,139,.15); color:#94a3b8; }
+
+  .priority { font-size: 11px; font-family: var(--mono); font-weight: 600; }
+  .priority-높음 { color: var(--red); }
+  .priority-중간 { color: var(--yellow); }
+  .priority-낮음 { color: var(--green); }
+
+  /* MODAL */
+  .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,.7); z-index:200; display:flex; align-items:center; justify-content:center; backdrop-filter:blur(4px); opacity:0; pointer-events:none; transition:opacity .2s; }
+  .modal-overlay.open { opacity:1; pointer-events:all; }
+  .modal { background:var(--surface); border:1px solid var(--border2); border-radius:14px; width:560px; max-width:95vw; max-height:90vh; overflow:auto; transform:translateY(20px); transition:transform .2s; box-shadow:0 24px 64px rgba(0,0,0,.5); }
+  .modal-overlay.open .modal { transform:translateY(0); }
+  .modal-header { display:flex; align-items:center; justify-content:space-between; padding:20px 24px 16px; border-bottom:1px solid var(--border); }
+  .modal-title { font-size:16px; font-weight:600; }
+  .modal-close { width:28px; height:28px; border-radius:6px; background:var(--surface2); border:1px solid var(--border); color:var(--text2); cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:16px; transition:all .15s; }
+  .modal-close:hover { background:var(--border); color:var(--text); }
+  .modal-body { padding:20px 24px; }
+  .form-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .form-group { display:flex; flex-direction:column; gap:6px; }
+  .form-group.full { grid-column:1/-1; }
+  label { font-size:11px; color:var(--text3); font-family:var(--mono); text-transform:uppercase; letter-spacing:.08em; font-weight:500; }
+  input[type="text"], input[type="date"], textarea, select { background:var(--surface2); border:1px solid var(--border2); border-radius:7px; padding:8px 12px; color:var(--text); font-size:13px; font-family:'IBM Plex Sans KR',sans-serif; outline:none; transition:border-color .15s; width:100%; }
+  input[type="text"]:focus, input[type="date"]:focus, textarea:focus, select:focus { border-color:var(--accent); }
+  textarea { resize:vertical; min-height:80px; }
+  .modal-footer { padding:16px 24px; border-top:1px solid var(--border); display:flex; justify-content:flex-end; gap:8px; }
+
+  /* DETAIL PANEL */
+  .detail-panel { position:fixed; right:-480px; top:56px; bottom:0; width:460px; background:var(--surface); border-left:1px solid var(--border); z-index:150; transition:right .25s cubic-bezier(.4,0,.2,1); overflow:auto; box-shadow:-8px 0 32px rgba(0,0,0,.3); }
+  .detail-panel.open { right:0; }
+  .detail-header { padding:20px 24px 16px; border-bottom:1px solid var(--border); display:flex; align-items:flex-start; justify-content:space-between; gap:12px; position:sticky; top:0; background:var(--surface); z-index:1; }
+  .detail-rma-id { font-family:var(--mono); font-size:13px; color:var(--accent); margin-bottom:4px; }
+  .detail-customer { font-size:18px; font-weight:600; }
+  .detail-section { padding:20px 24px; border-bottom:1px solid var(--border); }
+  .detail-section-title { font-size:11px; font-family:var(--mono); color:var(--text3); text-transform:uppercase; letter-spacing:.08em; margin-bottom:12px; }
+  .detail-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .detail-item { display:flex; flex-direction:column; gap:3px; }
+  .detail-item-label { font-size:11px; color:var(--text3); font-family:var(--mono); }
+  .detail-item-value { font-size:13px; color:var(--text); }
+
+  .status-actions { display:flex; gap:6px; flex-wrap:wrap; padding:14px 24px; border-bottom:1px solid var(--border); align-items:center; }
+  .status-btn { padding:5px 12px; border-radius:6px; font-size:11px; font-family:var(--mono); font-weight:600; cursor:pointer; border:1px solid var(--border2); background:var(--surface2); color:var(--text2); transition:all .15s; }
+  .status-btn:hover { border-color:var(--accent); color:var(--accent); }
+
+  .timeline { display:flex; flex-direction:column; gap:0; }
+  .timeline-item { display:flex; gap:12px; padding:10px 0; position:relative; }
+  .timeline-item:not(:last-child)::after { content:''; position:absolute; left:5px; top:26px; bottom:-2px; width:1px; background:var(--border2); }
+  .timeline-dot { width:12px; height:12px; border-radius:50%; background:var(--accent); flex-shrink:0; margin-top:3px; position:relative; z-index:1; }
+  .timeline-content { flex:1; }
+  .timeline-text { font-size:13px; color:var(--text2); }
+  .timeline-time { font-size:11px; color:var(--text3); font-family:var(--mono); margin-top:2px; }
+
+  /* CHARTS */
+  .charts-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:24px; }
+  .chart-card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:20px; }
+  .chart-title { font-size:13px; font-weight:600; margin-bottom:16px; color:var(--text2); }
+  .bar-chart { display:flex; flex-direction:column; gap:10px; }
+  .bar-row { display:flex; align-items:center; gap:10px; }
+  .bar-label { font-size:11px; font-family:var(--mono); color:var(--text3); width:56px; text-align:right; flex-shrink:0; }
+  .bar-track { flex:1; height:22px; background:var(--surface2); border-radius:4px; overflow:hidden; }
+  .bar-fill { height:100%; border-radius:4px; display:flex; align-items:center; padding-left:8px; font-size:11px; font-family:var(--mono); font-weight:500; color:rgba(255,255,255,.9); transition:width .8s cubic-bezier(.4,0,.2,1); min-width:30px; }
+
+  /* EMPTY */
+  .empty-state { text-align:center; padding:60px 20px; color:var(--text3); }
+  .empty-icon { font-size:40px; margin-bottom:12px; }
+  .empty-text { font-size:14px; }
+
+  /* PAGINATION */
+  .pagination { display:flex; align-items:center; justify-content:space-between; padding:12px 20px; border-top:1px solid var(--border); font-size:12px; color:var(--text3); font-family:var(--mono); }
+  .page-btns { display:flex; gap:4px; }
+  .page-btn { width:28px; height:28px; border-radius:5px; border:1px solid var(--border2); background:var(--surface2); color:var(--text2); cursor:pointer; font-size:12px; display:flex; align-items:center; justify-content:center; transition:all .15s; }
+  .page-btn:hover, .page-btn.active { background:var(--accent); border-color:var(--accent); color:#fff; }
+
+  /* TOAST */
+  .toast { position:fixed; bottom:24px; right:24px; background:var(--surface); border:1px solid var(--border2); border-radius:10px; padding:12px 16px; display:flex; align-items:center; gap:10px; font-size:13px; z-index:999; box-shadow:0 8px 24px rgba(0,0,0,.4); transform:translateY(80px); opacity:0; transition:all .3s cubic-bezier(.4,0,.2,1); max-width:320px; }
+  .toast.show { transform:translateY(0); opacity:1; }
+  .toast-icon { font-size:16px; flex-shrink:0; }
+
+  /* INSPECTION */
+  .insp-label { font-size:11px; color:var(--text3); font-family:var(--mono); text-transform:uppercase; letter-spacing:.08em; margin-bottom:8px; font-weight:500; }
+  .chip-group { display:flex; flex-wrap:wrap; gap:6px; }
+  .chip { padding:5px 12px; border-radius:20px; border:1px solid var(--border2); background:var(--surface2); color:var(--text2); font-size:12px; cursor:pointer; transition:all .15s; font-family:'IBM Plex Sans KR',sans-serif; }
+  .chip:hover { border-color:var(--accent); color:var(--accent); }
+  .chip.active { background:rgba(59,130,246,.15); border-color:var(--accent); color:var(--accent); font-weight:600; }
+  .chip.symptom-chip.active { background:rgba(245,158,11,.15); border-color:#f59e0b; color:#fbbf24; }
+  .parts-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .part-item { display:flex; align-items:center; gap:8px; padding:8px 12px; border-radius:7px; border:1px solid var(--border2); background:var(--surface2); cursor:pointer; transition:all .15s; }
+  .part-item:hover { border-color:var(--accent); }
+  .part-item.checked { background:rgba(16,185,129,.1); border-color:rgba(16,185,129,.4); }
+  .part-item input[type=checkbox] { accent-color:var(--green); width:14px; height:14px; flex-shrink:0; }
+  .part-icon { font-size:14px; }
+  .part-name { font-size:13px; color:var(--text); }
+  .part-item.checked .part-name { color:var(--green); font-weight:500; }
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">R</div>
+    RMA · 관리 시스템
+  </div>
+  <button onclick="loadFromSheets().then(()=>{refreshAll();showToast('🔄','최신 데이터로 새로고침됐습니다')})" style="background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.2);border-radius:6px;color:#60a5fa;font-size:11px;padding:4px 10px;cursor:pointer;font-family:var(--mono)">⟳ 새로고침</button>
+  <div id="sync-status" style="font-size:11px;font-family:var(--mono);color:#94a3b8;padding:0 12px"></div>
+  <div class="header-right">
+    <div class="header-stat"><span class="dot" style="background:#fb923c"></span><span id="h-repair">수리 진행 0건</span></div>
+    <div class="header-stat"><span class="dot" style="background:#ef4444"></span><span id="h-urgent">긴급 0건</span></div>
+    <div class="header-stat"><span class="dot" style="background:#94a3b8"></span><span id="h-total">전체 0건</span></div>
+  </div>
+</header>
+
+<div class="app">
+  <nav>
+    <div class="nav-item active" onclick="showPage('dashboard',this)"><span class="nav-icon">📊</span>대시보드</div>
+    <div class="nav-item" onclick="showPage('rma-list',this)"><span class="nav-icon">📋</span>RMA 목록<span class="nav-badge" id="nav-badge">0</span></div>
+    <div class="nav-item" onclick="showPage('stats',this)"><span class="nav-icon">📈</span>통계</div>
+    <div class="nav-section">데이터</div>
+    <div class="nav-item" onclick="exportCSV()"><span class="nav-icon">💾</span>CSV 내보내기</div>
+    <div class="nav-item" onclick="document.getElementById('import-file').click()"><span class="nav-icon">📂</span>JSON 불러오기</div>
+    <input type="file" id="import-file" accept=".json" style="display:none" onchange="importData(event)">
+  </nav>
+
+  <main>
+    <!-- DASHBOARD -->
+    <div id="page-dashboard" class="page active">
+      <div class="page-header">
+        <div>
+          <div class="page-title">대시보드</div>
+          <div class="page-subtitle" id="today-date"></div>
+        </div>
+        <button class="btn btn-primary" onclick="openModal()">＋ 새 RMA 등록</button>
+      </div>
+
+      <!-- Serial Search -->
+      <div style="margin-bottom:16px">
+        <div class="search-box" style="max-width:400px;padding:8px 14px;border-radius:9px;border-color:var(--border2)">
+          <span style="font-size:15px">🔎</span>
+          <input type="text" id="serial-search" placeholder="시리얼 번호로 검색..."
+            style="flex:1;font-size:14px" oninput="searchBySerial(this.value)" autocomplete="off">
+          <button id="serial-search-clear" onclick="clearSerialSearch()"
+            style="display:none;background:none;border:none;color:var(--text3);cursor:pointer;font-size:16px;padding:0 2px">✕</button>
+        </div>
+        <div id="serial-search-result" style="margin-top:10px"></div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card" style="--c:#60a5fa">
+          <div class="stat-label">입고</div>
+          <div class="stat-value" id="s-입고">0</div>
+          <div class="stat-change">입고 대기</div>
+        </div>
+        <div class="stat-card" style="--c:#fbbf24">
+          <div class="stat-label">점검중</div>
+          <div class="stat-value" id="s-점검중">0</div>
+          <div class="stat-change">점검 진행</div>
+        </div>
+        <div class="stat-card" style="--c:#fb923c">
+          <div class="stat-label">수리대기</div>
+          <div class="stat-value" id="s-수리대기">0</div>
+          <div class="stat-change">수리 대기</div>
+        </div>
+        <div class="stat-card" style="--c:#a78bfa">
+          <div class="stat-label">수리중</div>
+          <div class="stat-value" id="s-수리중">0</div>
+          <div class="stat-change">수리 진행</div>
+        </div>
+        <div class="stat-card" style="--c:#34d399">
+          <div class="stat-label">수리완료</div>
+          <div class="stat-value" id="s-수리완료">0</div>
+          <div class="stat-change">수리 완료</div>
+        </div>
+        <div class="stat-card" style="--c:#94a3b8">
+          <div class="stat-label">청구완료</div>
+          <div class="stat-value" id="s-청구완료">0</div>
+          <div class="stat-change">청구 완료</div>
+        </div>
+        <div class="stat-card" style="--c:#ef4444">
+          <div class="stat-label">긴급</div>
+          <div class="stat-value" id="s-긴급">0</div>
+          <div class="stat-change">높음 우선순위</div>
+        </div>
+      </div>
+
+      <div class="table-container">
+        <div class="table-header">
+          <div class="table-title">최근 RMA 목록</div>
+          <button class="btn btn-sm btn-secondary" onclick="showPage('rma-list',document.querySelector('[onclick*=rma-list]'))">전체 보기 →</button>
+        </div>
+        <table>
+          <thead><tr><th>RMA 번호</th><th>고객명</th><th>제품</th><th>증상</th><th>상태</th><th>우선순위</th><th>접수일</th></tr></thead>
+          <tbody id="recent-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- LIST -->
+    <div id="page-rma-list" class="page">
+      <div class="page-header">
+        <div>
+          <div class="page-title">RMA 목록</div>
+          <div class="page-subtitle" id="list-count-label">총 0건</div>
+        </div>
+        <button class="btn btn-primary" onclick="openModal()">＋ 새 RMA 등록</button>
+      </div>
+      <div class="table-container">
+        <div class="table-header">
+          <div class="table-title" style="white-space:nowrap">전체 목록</div>
+          <div style="display:flex;gap:8px;flex:1;align-items:center">
+            <div class="search-box" style="flex:2"><span style="color:var(--text3)">🔍</span><input type="text" placeholder="검색..." id="search-input" oninput="renderList()" style="width:100%"></div>
+            <select id="filter-status" onchange="renderList()" style="flex:1;font-size:12px;padding:6px 8px;background:var(--surface2);border:1px solid var(--border2);border-radius:7px;color:var(--text);outline:none">
+              <option value="">전체 상태</option>
+              <option>입고</option><option>점검중</option><option>수리대기</option>
+              <option>수리중</option><option>수리완료</option><option>청구완료</option>
+            </select>
+            <select id="filter-priority" onchange="renderList()" style="flex:1;font-size:12px;padding:6px 8px;background:var(--surface2);border:1px solid var(--border2);border-radius:7px;color:var(--text);outline:none">
+              <option value="">우선순위</option>
+              <option>높음</option><option>중간</option><option>낮음</option>
+            </select>
+            <select id="filter-warranty" onchange="renderList()" style="flex:1;font-size:12px;padding:6px 8px;background:var(--surface2);border:1px solid var(--border2);border-radius:7px;color:var(--text);outline:none">
+              <option value="">보증</option>
+              <option>보증</option><option>유상</option><option>미확인</option>
+            </select>
+          </div>
+        </div>
+        <table>
+          <thead><tr>
+            <th onclick="sortBy('id')">RMA 번호 ↕</th>
+            <th onclick="sortBy('customer')">고객명 ↕</th>
+            <th>제품명</th>
+            <th>증상</th>
+            <th>상태</th>
+            <th>보증</th>
+            <th>우선순위</th>
+            <th onclick="sortBy('date')">접수일 ↕</th>
+            <th>담당자</th>
+            <th></th>
+          </tr></thead>
+          <tbody id="list-tbody"></tbody>
+        </table>
+        <div class="pagination">
+          <span id="page-info">0건</span>
+          <div class="page-btns" id="page-btns"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STATS -->
+    <div id="page-stats" class="page">
+      <div class="page-header">
+        <div><div class="page-title">통계</div><div class="page-subtitle">RMA 처리 현황 분석</div></div>
+      </div>
+      <div class="charts-grid">
+        <div class="chart-card"><div class="chart-title">상태별 현황</div><div class="bar-chart" id="chart-status"></div></div>
+        <div class="chart-card"><div class="chart-title">우선순위별 현황</div><div class="bar-chart" id="chart-priority"></div></div>
+        <div class="chart-card"><div class="chart-title">제품별 접수 (상위 5)</div><div class="bar-chart" id="chart-product"></div></div>
+        <div class="chart-card"><div class="chart-title">담당자별 처리</div><div class="bar-chart" id="chart-assignee"></div></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modal-title">새 RMA 등록</div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group"><label>고객명 *</label><input type="text" id="f-customer" placeholder="홍길동"></div>
+        <div class="form-group"><label>연락처</label><input type="text" id="f-phone" placeholder="010-0000-0000"></div>
+        <div class="form-group"><label>이메일</label><input type="text" id="f-email" placeholder="example@email.com"></div>
+        <div class="form-group full"><label>제품명 (BOLT 모델) *</label>
+          <select id="f-product">
+            <option value="">모델 선택...</option>
+            <optgroup label="BOLT 4K">
+              <option>BOLT 4K LT</option>
+              <option>BOLT 4K XT</option>
+              <option>BOLT 4K MAX</option>
+            </optgroup>
+            <optgroup label="BOLT 6">
+              <option>BOLT 6 LT</option>
+              <option>BOLT 6 XT</option>
+              <option>BOLT 6 MAX</option>
+            </optgroup>
+            <optgroup label="BOLT (구형)">
+              <option>BOLT 500</option>
+              <option>BOLT 1000</option>
+              <option>BOLT 3000</option>
+            </optgroup>
+          </select>
+        </div>
+        <div class="form-group"><label>시리얼 번호</label><input type="text" id="f-serial" placeholder="SN-XXXXXXXXX"></div>
+        <div class="form-group"><label>접수일 *</label><input type="date" id="f-date"></div>
+        <div class="form-group"><label>상태</label>
+          <select id="f-status">
+            <option>입고</option><option>점검중</option><option>수리대기</option>
+            <option>수리중</option><option>수리완료</option><option>청구완료</option>
+          </select>
+        </div>
+        <div class="form-group"><label>우선순위</label>
+          <select id="f-priority"><option>중간</option><option>높음</option><option>낮음</option></select>
+        </div>
+        <div class="form-group"><label>보증수리 여부</label>
+          <select id="f-warranty">
+            <option value="미확인">미확인</option>
+            <option value="보증">보증수리</option>
+            <option value="유상">유상수리</option>
+          </select>
+        </div>
+        <div class="form-group"><label>담당자</label><input type="text" id="f-assignee" placeholder="담당자명"></div>
+        <div class="form-group full" style="display:none"><input type="text" id="f-symptom" value="-"></div>
+        <div class="form-group full"><label>증상 (고객 접수 내용) *</label><textarea id="f-customer-symptom" placeholder="고객이 설명한 증상을 입력하세요..." style="min-height:70px"></textarea></div>
+        <div class="form-group full"><label>메모</label><textarea id="f-memo" placeholder="추가 메모사항..."></textarea></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal()">취소</button>
+      <button class="btn btn-primary" onclick="saveRMA()">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- DETAIL PANEL -->
+<div class="detail-panel" id="detail-panel">
+  <div class="detail-header">
+    <div>
+      <div class="detail-rma-id" id="d-id"></div>
+      <div class="detail-customer" id="d-customer"></div>
+      <div style="margin-top:6px"><span id="d-quote-badge" style="display:none;align-items:center;gap:4px;padding:3px 10px;border-radius:20px;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.3);color:#34d399;font-size:11px;font-family:var(--mono);cursor:pointer" onclick="openQuoteModal(selectedId)"></span></div>
+    </div>
+    <div style="display:flex;gap:6px;align-items:center">
+      <button class="btn btn-sm btn-secondary" onclick="editRMA()">수정</button>
+      <button class="modal-close" onclick="closeDetail()">✕</button>
+    </div>
+  </div>
+  <div class="status-actions">
+    <span style="font-size:10px;color:var(--text3);font-family:var(--mono)">상태변경</span>
+    <button class="status-btn" onclick="changeStatus('입고')">입고</button>
+    <button class="status-btn" onclick="changeStatus('점검중')">점검중</button>
+  </div>
+  <!-- INSPECTION SECTION shown when status=점검중 -->
+  <div id="d-inspection-section" style="display:none">
+    <div class="detail-section" style="background:rgba(245,158,11,0.05);border-color:rgba(245,158,11,0.2)">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+        <div class="detail-section-title" style="margin-bottom:0;color:#fbbf24">🔍 점검 내용</div>
+        <div style="display:flex;gap:6px">
+          <button class="btn btn-sm" id="d-insp-edit-btn" style="background:rgba(245,158,11,0.15);color:#fbbf24;border:1px solid rgba(245,158,11,0.3)" onclick="openInspectionPanel(selectedId)">점검 입력 / 수정</button>
+          <button class="btn btn-sm" style="background:rgba(16,185,129,0.15);color:#34d399;border:1px solid rgba(16,185,129,0.3)" onclick="openQuoteModal(selectedId)">📄 견적서 작성</button>
+        </div>
+      </div>
+      <div id="d-inspection-content"><div style="color:var(--text3);font-size:13px">아직 점검 내용이 없습니다. 점검 입력 버튼을 눌러주세요.</div></div>
+    </div>
+
+  <!-- 작업 내용 섹션 (수리중/수리완료) -->
+  <div id="d-work-section" style="display:none">
+    <div class="detail-section" style="background:rgba(139,92,246,0.05);border-color:rgba(139,92,246,0.2)">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+        <div class="detail-section-title" style="margin-bottom:0;color:#a78bfa">🔧 작업 내용</div>
+        <button class="btn btn-sm" id="d-work-edit-btn" style="background:rgba(139,92,246,0.15);color:#a78bfa;border:1px solid rgba(139,92,246,0.3)" onclick="openWorkModal(selectedId)">작업 입력 / 수정</button>
+      </div>
+      <div id="d-work-content"><div style="color:var(--text3);font-size:13px">아직 작업 내용이 없습니다. 작업 입력 버튼을 눌러주세요.</div></div>
+    </div>
+  </div>
+  </div>
+  <!-- 출고 섹션 (청구완료 상태) -->
+  <div id="d-shipping-section" style="display:none">
+    <div class="detail-section" style="background:rgba(99,102,241,0.05);border-color:rgba(99,102,241,0.2)">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+        <div class="detail-section-title" style="margin-bottom:0;color:#818cf8">📦 출고 정보</div>
+        <button class="btn btn-sm" id="d-ship-edit-btn"
+          style="background:rgba(99,102,241,0.15);color:#818cf8;border:1px solid rgba(99,102,241,0.3)"
+          onclick="openShippingEdit()">출고 입력 / 수정</button>
+      </div>
+      <div id="d-shipping-content">
+        <div style="color:var(--text3);font-size:13px">아직 출고 정보가 없습니다.</div>
+      </div>
+    </div>
+  </div>
+    <button class="status-btn" onclick="changeStatus('수리대기')">수리대기</button>
+    <button class="status-btn" onclick="changeStatus('수리중')">수리중</button>
+    <button class="status-btn" onclick="changeStatus('수리완료')">수리완료</button>
+    <button class="status-btn" onclick="changeStatus('청구완료')">청구완료</button>
+  </div>
+  <div class="detail-section">
+    <div class="detail-section-title">제품 정보</div>
+    <div class="detail-grid">
+      <div class="detail-item"><div class="detail-item-label">제품명</div><div class="detail-item-value" id="d-product"></div></div>
+      <div class="detail-item"><div class="detail-item-label">시리얼 번호</div><div class="detail-item-value" id="d-serial" style="font-family:var(--mono);font-size:12px"></div></div>
+      <div class="detail-item"><div class="detail-item-label">불량 증상</div><div class="detail-item-value" id="d-symptom"></div></div>
+      <div class="detail-item full" style="grid-column:1/-1" id="d-customer-symptom-wrap"><div class="detail-item-label">고객 접수 증상</div><div class="detail-item-value" id="d-customer-symptom" style="color:var(--text2);line-height:1.6"></div></div>
+      <div class="detail-item"><div class="detail-item-label">우선순위</div><div class="detail-item-value" id="d-priority-badge"></div></div>
+    </div>
+  </div>
+  <div class="detail-section">
+    <div class="detail-section-title">접수 정보</div>
+    <div class="detail-grid">
+      <div class="detail-item"><div class="detail-item-label">연락처</div><div class="detail-item-value" id="d-phone"></div></div>
+      <div class="detail-item"><div class="detail-item-label">이메일</div><div class="detail-item-value" id="d-email" style="font-size:12px;font-family:var(--mono)"></div></div>
+      <div class="detail-item"><div class="detail-item-label">접수일</div><div class="detail-item-value" id="d-date" style="font-family:var(--mono);font-size:12px"></div></div>
+      <div class="detail-item"><div class="detail-item-label">담당자</div><div class="detail-item-value" id="d-assignee"></div></div>
+      <div class="detail-item"><div class="detail-item-label">현재 상태</div><div class="detail-item-value" id="d-status-badge"></div></div>
+      <div class="detail-item"><div class="detail-item-label">보증수리</div><div class="detail-item-value" id="d-warranty-badge"></div></div>
+    </div>
+  </div>
+  <div class="detail-section" id="d-memo-section" style="display:none">
+    <div class="detail-section-title">메모</div>
+    <div style="font-size:13px;color:var(--text2);line-height:1.6" id="d-memo"></div>
+  </div>
+  <div class="detail-section">
+    <div class="detail-section-title">처리 이력</div>
+    <div class="timeline" id="d-timeline"></div>
+  </div>
+  <div style="padding:16px 24px;display:flex;gap:8px;justify-content:flex-end">
+    <button class="btn btn-sm btn-danger" onclick="deleteRMA()">삭제</button>
+  </div>
+</div>
+
+
+
+
+
+
+<!-- INSPECTION MODAL -->
+<div class="modal-overlay" id="insp-modal">
+  <div class="modal" style="width:620px;max-height:88vh">
+    <div class="modal-header" style="background:rgba(245,158,11,0.06);border-color:rgba(245,158,11,0.2)">
+      <div>
+        <div style="font-size:11px;font-family:var(--mono);color:#fbbf24;margin-bottom:3px" id="insp-rma-id"></div>
+        <div class="modal-title">🔍 BOLT 점검 내용 입력</div>
+        <div style="font-size:12px;color:var(--text3);margin-top:2px" id="insp-customer"></div>
+        <div style="margin-top:6px"><span id="insp-product-badge" style="padding:3px 10px;border-radius:20px;background:rgba(59,130,246,.15);border:1px solid rgba(59,130,246,.3);color:#60a5fa;font-size:12px;font-family:var(--mono);font-weight:600"></span></div>
+      </div>
+      <button class="modal-close" onclick="closeInspModal()">✕</button>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:16px">
+      <!-- TX/RX only (model comes from RMA registration) -->
+      <div>
+        <div class="insp-label">TX / RX</div>
+        <div class="chip-group" id="txrx-chips">
+          <button class="chip" onclick="selectTxRx(this,'TX (송신기)')">TX 송신기</button>
+          <button class="chip" onclick="selectTxRx(this,'RX (수신기)')">RX 수신기</button>
+          <button class="chip" onclick="selectTxRx(this,'TX + RX 세트')">TX + RX 세트</button>
+        </div>
+        <input type="hidden" id="insp-tx-rx" value="">
+      </div>
+      <!-- Category -->
+      <div>
+        <div class="insp-label">증상 카테고리</div>
+        <select id="insp-cat" style="width:100%" onchange="onInspCatChange()">
+          <option value="">증상 카테고리 선택...</option>
+        </select>
+      </div>
+      <!-- Sub -->
+      <div id="insp-sub-area"></div>
+      <!-- Symptoms -->
+      <div id="insp-symptom-area"></div>
+      <!-- Note -->
+      <div>
+        <div class="insp-label">점검 메모</div>
+        <textarea id="insp-note" placeholder="추가 점검 메모..." style="min-height:60px"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeInspModal()">취소</button>
+      <button class="btn" style="background:rgba(245,158,11,0.9);color:#000;font-weight:600" onclick="saveInspection()">점검 내용 저장</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- QUOTE MODAL -->
+<div class="modal-overlay" id="quote-modal" style="z-index:210">
+  <div class="modal" style="width:700px;max-height:92vh">
+    <div class="modal-header" style="background:rgba(16,185,129,0.06);border-color:rgba(16,185,129,0.2)">
+      <div>
+        <div style="font-size:11px;font-family:var(--mono);color:#34d399;margin-bottom:3px" id="q-rma-id"></div>
+        <div class="modal-title">📄 수리 견적서</div>
+        <div style="font-size:12px;color:var(--text3);margin-top:2px" id="q-subtitle"></div>
+      </div>
+      <button class="modal-close" onclick="closeQuoteModal()">✕</button>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:16px;overflow:auto;max-height:72vh">
+
+      <!-- 환율 배너 -->
+      <div id="q-fx-banner" style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.2);border-radius:8px;gap:12px">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap" id="q-fx-rates">
+          <span style="font-size:12px;color:var(--text3);font-family:var(--mono)">환율 불러오는 중...</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+          <span style="font-size:10px;color:var(--text3)" id="q-fx-updated"></span>
+          <button onclick="loadExchangeRates(true)" style="background:none;border:1px solid rgba(59,130,246,0.3);border-radius:5px;color:#60a5fa;font-size:11px;padding:3px 8px;cursor:pointer">↻ 새로고침</button>
+        </div>
+      </div>
+
+      <!-- 회사 / 고객 정보 -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div>
+          <div class="insp-label">견적 번호</div>
+          <input type="text" id="q-num" placeholder="자동 생성" style="width:100%" readonly
+            style="background:var(--surface);cursor:default">
+        </div>
+        <div>
+          <div class="insp-label">견적일</div>
+          <input type="date" id="q-date" style="width:100%">
+        </div>
+        <div>
+          <div class="insp-label">고객명</div>
+          <input type="text" id="q-customer" style="width:100%">
+        </div>
+        <div>
+          <div class="insp-label">연락처</div>
+          <input type="text" id="q-phone" style="width:100%">
+        </div>
+        <div style="grid-column:1/-1">
+          <div class="insp-label">고객 이메일</div>
+          <input type="text" id="q-email" placeholder="example@email.com" style="width:100%">
+        </div>
+        <div>
+          <div class="insp-label">제품명 (모델)</div>
+          <input type="text" id="q-product" style="width:100%">
+        </div>
+        <div>
+          <div class="insp-label">시리얼 번호</div>
+          <input type="text" id="q-serial" style="width:100%">
+        </div>
+        <div style="grid-column:1/-1">
+          <div class="insp-label">증상 (고객 접수)</div>
+          <input type="text" id="q-symptom" style="width:100%">
+        </div>
+        <div style="grid-column:1/-1">
+          <div class="insp-label">점검 내용 / 수리 내역</div>
+          <textarea id="q-inspection-note" style="width:100%;min-height:56px" placeholder="점검 및 수리 내용 요약..."></textarea>
+        </div>
+      </div>
+
+      <!-- 부품 테이블 -->
+      <div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+          <div class="insp-label" style="margin-bottom:0">부품 / 작업 내역</div>
+          <button class="btn btn-sm btn-secondary" onclick="addQuoteRow()">＋ 항목 추가</button>
+        </div>
+        <div style="border:1px solid var(--border);border-radius:8px;overflow:hidden">
+          <table style="width:100%;border-collapse:collapse" id="q-parts-table">
+            <thead>
+              <tr style="background:var(--surface2);border-bottom:1px solid var(--border)">
+                <th style="padding:8px 12px;text-align:left;font-size:11px;font-family:var(--mono);color:var(--text3);font-weight:500;width:40%">품명</th>
+                <th style="padding:8px 12px;text-align:center;font-size:11px;font-family:var(--mono);color:var(--text3);font-weight:500;width:10%">수량</th>
+                <th style="padding:8px 12px;text-align:right;font-size:11px;font-family:var(--mono);color:var(--text3);font-weight:500;width:20%">단가 (원)</th>
+                <th style="padding:8px 12px;text-align:right;font-size:11px;font-family:var(--mono);color:var(--text3);font-weight:500;width:20%">금액 (원)</th>
+                <th style="width:5%"></th>
+              </tr>
+            </thead>
+            <tbody id="q-parts-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 합계 영역 -->
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;padding:12px 16px;background:var(--surface2);border-radius:8px;border:1px solid var(--border)">
+        <div style="display:flex;justify-content:space-between;width:260px">
+          <span style="font-size:13px;color:var(--text2)">공급가액</span>
+          <span style="font-size:13px;font-family:var(--mono)" id="q-subtotal">0</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;width:260px;align-items:center">
+          <span style="font-size:13px;color:var(--text2)">공임비 (작업비)</span>
+          <input type="number" id="q-labor" value="0" min="0" step="10000"
+            style="width:120px;text-align:right;padding:4px 8px;font-family:var(--mono);font-size:13px"
+            oninput="recalcQuote()">
+        </div>
+        <div style="display:flex;justify-content:space-between;width:260px;border-top:1px solid var(--border);padding-top:6px">
+          <span style="font-size:13px;color:var(--text2)">합계</span>
+          <span style="font-size:13px;font-family:var(--mono)" id="q-total-before-vat">0</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;width:260px;align-items:center">
+          <div style="display:flex;align-items:center;gap:6px">
+            <span style="font-size:13px;color:var(--text2)">부가세 (VAT 10%)</span>
+            <input type="checkbox" id="q-vat" checked onchange="recalcQuote()" style="accent-color:var(--accent)">
+          </div>
+          <span style="font-size:13px;font-family:var(--mono)" id="q-vat-amount">0</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;width:260px;border-top:2px solid var(--accent);padding-top:8px">
+          <span style="font-size:15px;font-weight:700;color:var(--accent)">최종 견적 금액</span>
+          <span style="font-size:15px;font-weight:700;font-family:var(--mono);color:var(--accent)" id="q-grand-total">0</span>
+        </div>
+      </div>
+
+      <!-- 비고 -->
+      <div>
+        <div class="insp-label">비고 / 안내사항</div>
+        <textarea id="q-note" style="width:100%;min-height:60px" placeholder="유효기간, 주의사항 등...">견적 유효기간: 발행일로부터 30일
+수리 기간: 접수 후 영업일 기준 5~10일 (부품 수급에 따라 변동될 수 있음)</textarea>
+      </div>
+
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeQuoteModal()">취소</button>
+      <button class="btn btn-secondary" onclick="saveQuoteToRMA()">💾 저장만</button>
+      <button class="btn btn-secondary" onclick="sendQuoteMail()" title="기본 메일 앱으로 열기">✉ 메일 발송</button>
+      <button class="btn" style="background:rgba(16,185,129,0.9);color:#000;font-weight:600" onclick="downloadQuoteXlsx()">⬇ 엑셀 다운로드</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- WORK MODAL -->
+<div class="modal-overlay" id="work-modal" style="z-index:210">
+  <div class="modal" style="width:560px;max-height:88vh">
+    <div class="modal-header" style="background:rgba(139,92,246,0.06);border-color:rgba(139,92,246,0.2)">
+      <div>
+        <div style="font-size:11px;font-family:var(--mono);color:#a78bfa;margin-bottom:3px" id="w-rma-id"></div>
+        <div class="modal-title">🔧 작업 내용 입력</div>
+        <div style="font-size:12px;color:var(--text3);margin-top:2px" id="w-subtitle"></div>
+      </div>
+      <button class="modal-close" onclick="closeWorkModal()">✕</button>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:16px;overflow:auto;max-height:68vh">
+
+      <!-- 작업 내용 -->
+      <div>
+        <div class="insp-label">작업 내용 *</div>
+        <textarea id="w-note" style="width:100%;min-height:90px" placeholder="수행한 작업 내용을 상세히 입력하세요..."></textarea>
+      </div>
+
+      <!-- 부품 찾기 -->
+      <div style="border:1px solid rgba(139,92,246,0.2);border-radius:8px;padding:12px;background:rgba(139,92,246,0.03)">
+        <div class="insp-label" style="color:#a78bfa;margin-bottom:10px">🔍 부품 찾기</div>
+        <!-- 세부분류 -->
+        <div id="w-sub-area" style="margin-bottom:8px"></div>
+        <!-- 부품 선택 -->
+        <div id="w-parts-db-area"></div>
+      </div>
+
+      <!-- 교체 부품 목록 -->
+      <div>
+        <div class="insp-label">교체 부품 목록 <span style="color:var(--text3);font-weight:400;font-size:10px">(선택 또는 직접 입력)</span></div>
+        <div id="w-parts-area" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;min-height:28px"></div>
+        <div style="display:flex;gap:6px">
+          <input type="text" id="w-parts-custom" placeholder="부품명 직접 입력" style="flex:1;padding:6px 10px;font-size:13px"
+            onkeydown="if(event.key==='Enter'){addWorkPart();}">
+          <button class="btn btn-sm btn-secondary" onclick="addWorkPart()">추가</button>
+        </div>
+      </div>
+
+      <!-- 작업자 -->
+      <div>
+        <div class="insp-label">작업자</div>
+        <input type="text" id="w-worker" placeholder="작업자 이름" style="width:100%">
+      </div>
+
+      <!-- 완료일 (수리완료 상태만) -->
+      <div id="w-complete-date-wrap" style="display:none">
+        <div class="insp-label">완료일</div>
+        <input type="date" id="w-complete-date" style="width:100%">
+      </div>
+
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeWorkModal()">취소</button>
+      <button class="btn" style="background:rgba(139,92,246,0.9);color:#fff;font-weight:600" onclick="saveWork()">저장</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast">
+  <span class="toast-icon" id="toast-icon">✅</span>
+  <span id="toast-msg"></span>
+</div>
+
+
+<script>
+
+
+
+const STATUSES = ['입고','점검중','수리대기','수리중','수리완료','청구완료'];
+const STATUS_COLORS = { '입고':'#60a5fa','점검중':'#fbbf24','수리대기':'#fb923c','수리중':'#a78bfa','수리완료':'#34d399','청구완료':'#94a3b8' };
+const PRIO_COLORS = { '높음':'#ef4444','중간':'#f59e0b','낮음':'#10b981' };
+
+// ════════════════════════════════════════════════
+//  Google Sheets (Apps Script) 연동
+// ════════════════════════════════════════════════
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzGVhD0LHTxtSZ_NFqjgBRcX_DocGf1ZS1oS8bcrR0l4th8f8Ljj0V8gwj7KOkyBDfA/exec';
+
+let rmaData = [];
+let isSyncing = false;
+
+async function loadFromSheets() {
+  showSyncStatus('loading');
+  try {
+    const res = await fetch(APPS_SCRIPT_URL + '?action=getAll', { redirect:'follow' });
+    const json = await res.json();
+    if (json.ok) {
+      rmaData = json.rmaData || [];
+      localStorage.setItem('rma-v2', JSON.stringify(rmaData));
+      if (json.meta?.quote_counter) {
+        quoteCounter = parseInt(json.meta.quote_counter) || quoteCounter;
+      }
+      showSyncStatus('ok');
+    } else {
+      throw new Error(json.error);
+    }
+  } catch(e) {
+    console.warn('Sheets 로드 실패, 캐시 사용:', e);
+    rmaData = JSON.parse(localStorage.getItem('rma-v2') || '[]');
+    showSyncStatus('error');
+  }
+}
+
+async function saveOne(record) {
+  localStorage.setItem('rma-v2', JSON.stringify(rmaData));
+  try {
+    await fetch(APPS_SCRIPT_URL, {
+      method:'POST', redirect:'follow',
+      body: JSON.stringify({ action:'saveOne', record })
+    });
+    showSyncStatus('ok');
+  } catch(e) { showSyncStatus('error'); }
+}
+
+async function deleteOne(id) {
+  localStorage.setItem('rma-v2', JSON.stringify(rmaData));
+  try {
+    await fetch(APPS_SCRIPT_URL, {
+      method:'POST', redirect:'follow',
+      body: JSON.stringify({ action:'deleteOne', id })
+    });
+  } catch(e) { showSyncStatus('error'); }
+}
+
+function showSyncStatus(state) {
+  const el = document.getElementById('sync-status');
+  if (!el) return;
+  if (state === 'loading') { el.textContent = '⟳ 동기화 중...'; el.style.color = '#94a3b8'; }
+  else if (state === 'ok')  { el.textContent = '✓ 동기화됨'; el.style.color = '#34d399'; setTimeout(()=>{el.textContent='';},3000); }
+  else if (state === 'error'){ el.textContent = '⚠ 오프라인'; el.style.color = '#f87171'; }
+}
+let selectedId = null;
+let sortKey = 'date', sortDir = -1, currentPage = 1;
+const PER_PAGE = 12;
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('today-date').textContent = new Date().toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
+  document.getElementById('f-date').value = new Date().toISOString().split('T')[0];
+  // Firebase SDK 로드 대기 후 시작
+  function startApp(attempt) {
+    attempt = attempt || 0;
+    if (typeof firebase === 'undefined') {
+      if (attempt > 50) {
+        console.warn('Firebase SDK 로드 타임아웃 - 로컬 캐시 사용');
+        rmaData = JSON.parse(localStorage.getItem('rma-v2') || '[]');
+        if (!rmaData.length) seedData();
+        refreshAll();
+        return;
+      }
+      setTimeout(() => startApp(attempt + 1), 200);
+      return;
+    }
+    initFirebase();
+    loadFromSheets().then(() => {
+      if (!rmaData.length) seedData();
+      refreshAll();
+    });
+  }
+  startApp(0);
+});
+
+function seedData() {
+  const samples = [
+    {customer:'김민준',phone:'010-1234-5678',product:'노트북 프로 15',serial:'NB-2025-001',status:'수리중',priority:'높음',symptom:'전원이 켜지지 않음',assignee:'이지우',memo:'배터리 교체 필요',date:'2025-03-01'},
+    {customer:'이서연',phone:'010-2345-6789',product:'스마트폰 S24',serial:'SP-2025-002',status:'점검중',priority:'중간',symptom:'터치 오작동',assignee:'박서준',memo:'',date:'2025-03-03'},
+    {customer:'박도윤',phone:'010-3456-7890',product:'태블릿 탭 A9',serial:'TB-2025-003',status:'청구완료',priority:'낮음',symptom:'화면 잔상 발생',assignee:'이지우',memo:'패널 교체 완료',date:'2025-03-05'},
+    {customer:'최하은',phone:'010-4567-8901',product:'노트북 프로 15',serial:'NB-2025-004',status:'입고',priority:'높음',symptom:'키보드 일부 키 무반응',assignee:'',memo:'',date:'2025-03-07'},
+    {customer:'정시우',phone:'010-5678-9012',product:'무선 이어폰 버즈',serial:'EP-2025-005',status:'수리대기',priority:'낮음',symptom:'좌측 음이 안 들림',assignee:'김아린',memo:'부품 수급 대기',date:'2025-03-02'},
+    {customer:'강유진',phone:'010-6789-0123',product:'스마트폰 S24',serial:'SP-2025-006',status:'수리완료',priority:'중간',symptom:'침수 손상',assignee:'박서준',memo:'메인보드 교체',date:'2025-02-28'},
+  ];
+  rmaData = samples.map((s,i) => ({...s, id:`RMA-${String(2501+i).padStart(4,'0')}`, history:[{text:`${s.status} 상태로 등록됨`, time: s.date+' 09:00'}]}));
+  save();
+}
+
+function save(record) {
+  // record가 있으면 단건, 없으면 캐시만
+  localStorage.setItem('rma-v2', JSON.stringify(rmaData));
+  if (record) saveOne(record);
+}
+
+function showPage(page, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-'+page).classList.add('active');
+  if (el) el.classList.add('active');
+  closeDetail();
+  if (page==='rma-list') renderList();
+  if (page==='stats') renderStats();
+}
+
+function openModal(editId=null) {
+  document.getElementById('modal-title').textContent = editId ? 'RMA 수정' : '새 RMA 등록';
+  if (editId) {
+    const r = rmaData.find(x=>x.id===editId);
+    document.getElementById('f-customer').value = r.customer;
+    document.getElementById('f-phone').value = r.phone||'';
+    // product is a select — set value, and if no match add a temp option so data isn't lost
+    const prodSel = document.getElementById('f-product');
+    prodSel.value = r.product;
+    if (prodSel.value !== r.product) {
+      const opt = document.createElement('option');
+      opt.value = r.product; opt.textContent = r.product; opt.dataset.temp='1';
+      prodSel.appendChild(opt);
+      prodSel.value = r.product;
+    }
+    document.getElementById('f-serial').value = r.serial||'';
+    document.getElementById('f-date').value = r.date;
+    document.getElementById('f-status').value = r.status;
+    document.getElementById('f-priority').value = r.priority;
+    document.getElementById('f-assignee').value = r.assignee||'';
+    document.getElementById('f-customer-symptom').value = r.customerSymptom||'';
+    document.getElementById('f-email').value = r.email||'';
+    document.getElementById('f-warranty').value = r.warranty||'미확인';
+    // symptom managed by inspection panel
+    document.getElementById('f-memo').value = r.memo||'';
+    document.getElementById('modal').dataset.editId = editId;
+  } else {
+    ['f-customer','f-phone','f-email','f-serial','f-assignee','f-symptom','f-customer-symptom','f-memo'].forEach(id=>document.getElementById(id).value='');
+    document.getElementById('f-warranty').value='미확인';
+    // Reset product select and remove any temp options added during edit
+    const ps = document.getElementById('f-product');
+    [...ps.options].forEach(o=>{ if(o.dataset.temp) ps.removeChild(o); });
+    ps.value = '';
+    document.getElementById('f-date').value = new Date().toISOString().split('T')[0];
+    document.getElementById('f-status').value = '입고';
+    document.getElementById('f-priority').value = '중간';
+    delete document.getElementById('modal').dataset.editId;
+  }
+  document.getElementById('modal').classList.add('open');
+}
+function closeModal() { document.getElementById('modal').classList.remove('open'); }
+
+function saveRMA() {
+  const customer=document.getElementById('f-customer').value.trim();
+  const product=document.getElementById('f-product').value.trim();
+  const symptom=document.getElementById('f-symptom').value.trim()||'-';
+  const date=document.getElementById('f-date').value;
+  if (!customer||!product||product===''||!date) { showToast('⚠️','필수 항목을 입력해주세요 (고객명·제품·날짜)'); return; }
+  const nd = {
+    customer, product, symptom, date,
+    customerSymptom: document.getElementById('f-customer-symptom').value.trim(),
+    email: document.getElementById('f-email').value.trim(),
+    warranty: document.getElementById('f-warranty').value,
+    phone:document.getElementById('f-phone').value.trim(),
+    serial:document.getElementById('f-serial').value.trim(),
+    status:document.getElementById('f-status').value,
+    priority:document.getElementById('f-priority').value,
+    assignee:document.getElementById('f-assignee').value.trim(),
+    memo:document.getElementById('f-memo').value.trim()
+  };
+  const editId = document.getElementById('modal').dataset.editId;
+  if (editId) {
+    const idx = rmaData.findIndex(x=>x.id===editId);
+    const old = rmaData[idx];
+    const changes = [];
+    if (old.status!==nd.status) changes.push(`상태: ${old.status} → ${nd.status}`);
+    if (old.assignee!==nd.assignee) changes.push(`담당자: ${nd.assignee||'없음'}`);
+    rmaData[idx] = {...old,...nd};
+    if (changes.length) rmaData[idx].history = [...(old.history||[]), ...changes.map(t=>({text:t,time:now()}))];
+    save(rmaData[idx]);
+    showToast('✅','RMA가 수정되었습니다');
+    if (selectedId===editId) openDetail(editId);
+  } else {
+    const id = `RMA-${String(2500+rmaData.length+1).padStart(4,'0')}`;
+    rmaData.unshift({id,...nd,history:[{text:'입고 등록됨',time:now()}]});
+    showToast('✅',`${id} 등록되었습니다`);
+    save(rmaData[0]);
+  }
+  closeModal(); refreshAll();
+}
+
+function getFiltered() {
+  const q=(document.getElementById('search-input')?.value||'').toLowerCase();
+  const fs=document.getElementById('filter-status')?.value||'';
+  const fp=document.getElementById('filter-priority')?.value||'';
+  const fw=document.getElementById('filter-warranty')?.value||'';
+  return rmaData.filter(r=>{
+    const m=!q||[r.customer,r.product,r.id,r.symptom,r.assignee||'',r.serial||''].some(v=>v.toLowerCase().includes(q));
+    return m && (!fs||r.status===fs) && (!fp||r.priority===fp) && (!fw||( fw==='미확인' ? (!r.warranty||r.warranty==='미확인') : r.warranty===fw));
+  }).sort((a,b)=>{
+    if (sortKey==='date') return (a.date>b.date?1:-1)*sortDir;
+    if (sortKey==='id') return a.id.localeCompare(b.id)*sortDir;
+    if (sortKey==='customer') return a.customer.localeCompare(b.customer)*sortDir;
+    return 0;
+  });
+}
+
+function sortBy(key) { if(sortKey===key) sortDir*=-1; else{sortKey=key;sortDir=-1;} renderList(); }
+
+function renderList() {
+  const fd = getFiltered();
+  const total=fd.length, pages=Math.ceil(total/PER_PAGE)||1;
+  if (currentPage>pages) currentPage=pages;
+  const slice=fd.slice((currentPage-1)*PER_PAGE, currentPage*PER_PAGE);
+  document.getElementById('list-count-label').textContent=`총 ${total}건`;
+  const tbody=document.getElementById('list-tbody');
+  tbody.innerHTML = slice.length===0
+    ? '<tr><td colspan="9"><div class="empty-state"><div class="empty-icon">🔍</div><div class="empty-text">검색 결과가 없습니다</div></div></td></tr>'
+    : slice.map(r=>`<tr onclick="openDetail('${r.id}')">
+        <td><span class="rma-id">${r.id}</span></td>
+        <td>${r.customer}</td>
+        <td>${r.product}</td>
+        <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text2)">${r.customerSymptom||r.symptom}</td>
+        <td><span class="badge badge-${r.status}">${r.status}</span></td>
+        <td><span style="font-size:11px;font-family:var(--mono);font-weight:600;color:${r.warranty==='보증'?'#34d399':r.warranty==='유상'?'#f87171':'#64748b'}">${r.warranty||'미확인'}</span></td>
+        <td><span class="priority priority-${r.priority}">${r.priority}</span></td>
+        <td style="font-family:var(--mono);font-size:12px;color:var(--text3)">${r.date}</td>
+        <td style="color:var(--text2)">${r.assignee||'—'}</td>
+        <td onclick="event.stopPropagation()"><button class="btn btn-sm btn-secondary" onclick="openModal('${r.id}')">수정</button></td>
+      </tr>`).join('');
+  document.getElementById('page-info').textContent=`${(currentPage-1)*PER_PAGE+1}–${Math.min(currentPage*PER_PAGE,total)} / ${total}건`;
+  const btns=document.getElementById('page-btns'); btns.innerHTML='';
+  for(let i=1;i<=pages;i++){const b=document.createElement('button');b.className='page-btn'+(i===currentPage?' active':'');b.textContent=i;b.onclick=()=>{currentPage=i;renderList();};btns.appendChild(b);}
+}
+
+function openDetail(id) {
+  const r=rmaData.find(x=>x.id===id); if(!r) return;
+  selectedId=id;
+  document.getElementById('d-id').textContent=r.id;
+  document.getElementById('d-customer').textContent=r.customer;
+  document.getElementById('d-product').textContent=r.product;
+  document.getElementById('d-serial').textContent=r.serial||'—';
+  document.getElementById('d-symptom').textContent=r.symptom;
+  const csWrap = document.getElementById('d-customer-symptom-wrap');
+  if (r.customerSymptom) {
+    csWrap.style.display='';
+    document.getElementById('d-customer-symptom').textContent = r.customerSymptom;
+  } else { csWrap.style.display='none'; }
+  document.getElementById('d-phone').textContent=r.phone||'—';
+  document.getElementById('d-email').textContent=r.email||'—';
+  document.getElementById('d-date').textContent=r.date;
+  document.getElementById('d-assignee').textContent=r.assignee||'—';
+  document.getElementById('d-status-badge').innerHTML=`<span class="badge badge-${r.status}">${r.status}</span>`;
+  const wColor = r.warranty==='보증' ? '#34d399' : r.warranty==='유상' ? '#f87171' : '#64748b';
+  const wBg    = r.warranty==='보증' ? 'rgba(16,185,129,.15)' : r.warranty==='유상' ? 'rgba(239,68,68,.15)' : 'rgba(100,116,139,.15)';
+  document.getElementById('d-warranty-badge').innerHTML=`<span style="padding:3px 10px;border-radius:20px;background:${wBg};color:${wColor};font-size:11px;font-family:var(--mono);font-weight:600">${r.warranty||'미확인'}</span>`;
+  document.getElementById('d-priority-badge').innerHTML=`<span class="priority priority-${r.priority}">${r.priority}</span>`;
+  const ms=document.getElementById('d-memo-section');
+  if(r.memo){ms.style.display='';document.getElementById('d-memo').textContent=r.memo;}else ms.style.display='none';
+  const hist=r.history||[];
+  document.getElementById('d-timeline').innerHTML=hist.slice().reverse().map(h=>`<div class="timeline-item"><div class="timeline-dot"></div><div class="timeline-content"><div class="timeline-text">${h.text}</div><div class="timeline-time">${h.time}</div></div></div>`).join('')||'<div style="color:var(--text3);font-size:13px">이력 없음</div>';
+  // Show inspection section when status is 점검중 (or if inspection data exists)
+  // Show quote badge if quote exists
+  const quoteBadge = document.getElementById('d-quote-badge');
+  if (quoteBadge) {
+    if (r.quote?.saved) {
+      quoteBadge.style.display='inline-flex';
+      quoteBadge.textContent = '📄 견적 ' + r.quote.num;
+    } else {
+      quoteBadge.style.display='none';
+    }
+  }
+  // Work section visibility
+  const workSec = document.getElementById('d-work-section');
+  if (workSec) {
+    if (['수리중','수리완료','청구완료'].includes(r.status) || r.work) {
+      workSec.style.display = '';
+      const workEditBtn = document.getElementById('d-work-edit-btn');
+      if (workEditBtn) {
+        const canEdit = ['수리중','수리완료'].includes(r.status);
+        workEditBtn.style.opacity = canEdit ? '1' : '0.35';
+        workEditBtn.style.pointerEvents = canEdit ? 'auto' : 'none';
+        workEditBtn.title = canEdit ? '' : '수리중/수리완료 상태에서만 수정 가능';
+        workEditBtn.onclick = canEdit ? () => openWorkModal(r.id) : null;
+      }
+      // Render work content
+      const w = r.work;
+      const wEl = document.getElementById('d-work-content');
+      if (wEl) {
+        if (w) {
+          const partBadges = w.parts?.length
+            ? w.parts.map(p=>`<span style="display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:20px;background:rgba(139,92,246,.12);border:1px solid rgba(139,92,246,.25);color:#a78bfa;font-size:11px;font-family:var(--mono);margin:2px">🔧 ${p}</span>`).join('')
+            : '<span style="color:var(--text3);font-size:12px">교체 부품 없음</span>';
+
+          wEl.innerHTML = `<div style="display:flex;flex-direction:column;gap:10px">
+            ${w.worker ? `<div style="display:flex;gap:6px;align-items:center"><span style="font-size:10px;color:var(--text3);font-family:var(--mono)">작업자</span><span style="font-size:13px">${w.worker}</span></div>` : ''}
+            <div><div style="font-size:10px;color:var(--text3);font-family:var(--mono);margin-bottom:4px">작업 내용</div><div style="font-size:13px;color:var(--text2);line-height:1.7;white-space:pre-wrap">${w.note}</div></div>
+            <div><div style="font-size:10px;color:var(--text3);font-family:var(--mono);margin-bottom:4px">교체 부품</div><div style="display:flex;flex-wrap:wrap;gap:2px">${partBadges}</div></div>
+
+            ${w.completeDate ? `<div><span style="font-size:10px;color:var(--text3);font-family:var(--mono)">완료일 </span><span style="font-size:13px;font-family:var(--mono);color:#34d399;font-weight:600">${w.completeDate}</span></div>` : ''}
+            <div style="font-size:10px;color:var(--text3);font-family:var(--mono)">기록일: ${w.date||'—'}</div>
+          </div>`;
+        } else {
+          wEl.innerHTML = '<div style="color:var(--text3);font-size:13px">아직 작업 내용이 없습니다. 작업 입력 버튼을 눌러주세요.</div>';
+        }
+      }
+    } else {
+      workSec.style.display = 'none';
+    }
+  }
+  // 수리 메뉴얼 섹션 (점검중/수리대기/수리중)
+  const manualSec = document.getElementById('d-manual-section');
+  if (manualSec) {
+    if (['점검중','수리대기','수리중'].includes(r.status)) {
+      manualSec.style.display = '';
+      renderManualContent(r);
+    } else {
+      manualSec.style.display = 'none';
+    }
+  }
+  // Shipping section (청구완료)
+  const shipSec = document.getElementById('d-shipping-section');
+  if (shipSec) {
+    if (r.status === '청구완료' || r.shipping) {
+      shipSec.style.display = '';
+      renderShippingContent(r);
+    } else {
+      shipSec.style.display = 'none';
+    }
+  }
+  const inspSec = document.getElementById('d-inspection-section');
+  if (['점검중','수리대기','수리중','수리완료','청구완료'].includes(r.status) || r.inspection) {
+    inspSec.style.display = '';
+    // 점검 입력/수정 버튼 — 점검중일 때만 활성화
+    const inspEditBtn = document.getElementById('d-insp-edit-btn');
+    if (inspEditBtn) {
+      if (r.status === '점검중') {
+        inspEditBtn.style.opacity = '1'; inspEditBtn.style.pointerEvents = 'auto';
+      } else {
+        inspEditBtn.style.opacity = '0.35'; inspEditBtn.style.pointerEvents = 'none';
+        inspEditBtn.title = '점검중 상태에서만 수정 가능';
+      }
+    }
+    const insp = r.inspection;
+    if (insp) {
+      const syms = insp.symptoms && insp.symptoms.length ? insp.symptoms.map(s=>`<span style="display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:20px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.25);color:#fbbf24;font-size:11px;font-family:var(--mono);margin:2px">${s}</span>`).join('') : '<span style="color:var(--text3);font-size:12px">증상 미선택</span>';
+      const modelBadge = insp.boltModel ? `<span style="padding:2px 8px;border-radius:4px;background:rgba(59,130,246,.15);color:#60a5fa;font-size:11px;font-family:var(--mono);font-weight:600">${insp.boltModel}</span>${insp.txrx ? ' <span style="padding:2px 8px;border-radius:4px;background:rgba(139,92,246,.15);color:#a78bfa;font-size:11px;font-family:var(--mono)">' + insp.txrx + '</span>' : ''}` : '';
+      document.getElementById('d-inspection-content').innerHTML = `
+        <div style="display:flex;flex-direction:column;gap:10px">
+          ${modelBadge ? `<div style="display:flex;gap:4px;flex-wrap:wrap">${modelBadge}</div>` : ''}
+          <div><div style="font-size:10px;color:var(--text3);font-family:var(--mono);margin-bottom:4px">증상 카테고리</div><div style="font-size:13px">${insp.category||'—'} ${insp.sub?'<span style=\"color:var(--text3)\">›</span> '+insp.sub:''}</div></div>
+          <div><div style="font-size:10px;color:var(--text3);font-family:var(--mono);margin-bottom:4px">확인된 증상</div><div style="display:flex;flex-wrap:wrap;gap:2px">${syms}</div></div>
+          ${insp.note ? `<div><div style="font-size:10px;color:var(--text3);font-family:var(--mono);margin-bottom:4px">메모</div><div style="font-size:13px;color:var(--text2)">${insp.note}</div></div>` : ''}
+          <div style="font-size:10px;color:var(--text3);font-family:var(--mono)">점검일시: ${insp.date||'—'}</div>
+        </div>`; 
+    } else {
+      document.getElementById('d-inspection-content').innerHTML = '<div style="color:var(--text3);font-size:13px">아직 점검 내용이 없습니다. 점검 입력 버튼을 눌러주세요.</div>';
+    }
+  } else {
+    inspSec.style.display = 'none';
+  }
+
+  document.getElementById('detail-panel').classList.add('open');
+}
+function closeDetail(){document.getElementById('detail-panel').classList.remove('open');selectedId=null;}
+function editRMA(){if(selectedId){const _id=selectedId;closeDetail();openModal(_id);}}
+
+function changeStatus(status) {
+  if(!selectedId) return;
+  const idx=rmaData.findIndex(x=>x.id===selectedId);
+  const old=rmaData[idx].status;
+  if(old===status) return;
+  rmaData[idx].status=status;
+  rmaData[idx].history=[...(rmaData[idx].history||[]),{text:`상태 변경: ${old} → ${status}`,time:now()}];
+  save(rmaData[idx]); openDetail(selectedId); refreshAll();
+  showToast('🔄',`"${status}"(으)로 변경되었습니다`);
+}
+
+function deleteRMA(){
+  if(!selectedId||!confirm(`${selectedId}을(를) 삭제하시겠습니까?`)) return;
+  const _delId = selectedId;
+  rmaData=rmaData.filter(x=>x.id!==_delId);
+  localStorage.setItem('rma-v2', JSON.stringify(rmaData));
+  deleteOne(_delId); closeDetail(); refreshAll(); showToast('🗑️','삭제되었습니다');
+}
+
+function renderStats(){
+  const byStatus={},byPriority={},byProduct={},byAssignee={};
+  rmaData.forEach(r=>{
+    byStatus[r.status]=(byStatus[r.status]||0)+1;
+    byPriority[r.priority]=(byPriority[r.priority]||0)+1;
+    byProduct[r.product]=(byProduct[r.product]||0)+1;
+    if(r.assignee) byAssignee[r.assignee]=(byAssignee[r.assignee]||0)+1;
+  });
+  function bar(el,data,colors){
+    if(!el) return;
+    const max=Math.max(...Object.values(data),1);
+    el.innerHTML=Object.entries(data).map(([k,v])=>`<div class="bar-row"><div class="bar-label">${k}</div><div class="bar-track"><div class="bar-fill" style="width:${Math.round(v/max*100)}%;background:${colors[k]||'#3b82f6'}">${v}</div></div></div>`).join('');
+  }
+  bar(document.getElementById('chart-status'),byStatus,STATUS_COLORS);
+  bar(document.getElementById('chart-priority'),byPriority,PRIO_COLORS);
+  bar(document.getElementById('chart-product'),Object.fromEntries(Object.entries(byProduct).sort((a,b)=>b[1]-a[1]).slice(0,5)),{});
+  bar(document.getElementById('chart-assignee'),Object.fromEntries(Object.entries(byAssignee).sort((a,b)=>b[1]-a[1]).slice(0,5)),{});
+}
+
+function refreshAll(){
+  const counts={};
+  STATUSES.forEach(s=>{counts[s]=0;});
+  rmaData.forEach(r=>{ if(counts[r.status]!==undefined) counts[r.status]++; });
+  STATUSES.forEach(s=>{ const el=document.getElementById('s-'+s); if(el) el.textContent=counts[s]; });
+  const active=rmaData.filter(r=>['입고','점검중','수리대기','수리중'].includes(r.status)).length;
+  const urgent=rmaData.filter(r=>r.priority==='높음'&&r.status!=='청구완료').length;
+  const urgentEl=document.getElementById('s-긴급'); if(urgentEl) urgentEl.textContent=urgent;
+  document.getElementById('nav-badge').textContent=active;
+  document.getElementById('h-repair').textContent=`수리 진행 ${active}건`;
+  document.getElementById('h-urgent').textContent=`긴급 ${urgent}건`;
+  document.getElementById('h-total').textContent=`전체 ${rmaData.length}건`;
+
+  const recent=rmaData.slice(0,8);
+  document.getElementById('recent-tbody').innerHTML=recent.length===0
+    ?'<tr><td colspan="7"><div class="empty-state"><div class="empty-icon">📭</div><div class="empty-text">등록된 RMA가 없습니다</div></div></td></tr>'
+    :recent.map(r=>`<tr onclick="openDetail('${r.id}')"><td><span class="rma-id">${r.id}</span></td><td>${r.customer}</td><td>${r.product}</td><td style="color:var(--text2);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.customerSymptom||r.symptom}</td><td><span class="badge badge-${r.status}">${r.status}</span></td><td><span style="font-size:11px;font-family:var(--mono);font-weight:600;color:${r.warranty==='보증'?'#34d399':r.warranty==='유상'?'#f87171':'#64748b'}">${r.warranty||'미확인'}</span></td><td><span class="priority priority-${r.priority}">${r.priority}</span></td><td style="font-family:var(--mono);font-size:12px;color:var(--text3)">${r.date}</td></tr>`).join('');
+  renderList();
+}
+
+function exportCSV(){
+  const csv=['RMA번호,고객명,연락처,제품명,시리얼,고객접수증상,점검증상,상태,우선순위,담당자,접수일,메모',
+    ...rmaData.map(r=>[r.id,r.customer,r.phone||'',r.product,r.serial||'',r.customerSymptom||'',r.symptom,r.status,r.priority,r.assignee||'',r.date,r.memo||''].map(v=>`"${v}"`).join(','))
+  ].join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));
+  a.download=`RMA_${new Date().toISOString().split('T')[0]}.csv`;
+  a.click();
+  showToast('💾','CSV로 내보냈습니다');
+}
+
+function importData(e){
+  const file=e.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=ev=>{try{const d=JSON.parse(ev.target.result);if(Array.isArray(d)){rmaData=d;localStorage.setItem('rma-v2',JSON.stringify(rmaData));if(db||initFirebase()){
+  const batch = db.batch();
+  // clear existing first then write all
+  db.collection('rma').get().then(snap=>{
+    const delBatch = db.batch();
+    snap.docs.forEach(d=>delBatch.delete(d.ref));
+    return delBatch.commit();
+  }).then(()=>{
+    const wb2 = db.batch();
+    rmaData.forEach(r=>wb2.set(db.collection('rma').doc(r.id),r));
+    return wb2.commit();
+  }).then(()=>showSyncStatus('ok')).catch(()=>showSyncStatus('error'));
+}refreshAll();showToast('📂',`${d.length}건 불러왔습니다`);}}catch{showToast('❌','파일 형식 오류');}};
+  reader.readAsText(file); e.target.value='';
+}
+
+function now(){return new Date().toLocaleString('ko-KR',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});}
+
+function showToast(icon,msg){
+  const t=document.getElementById('toast');
+  document.getElementById('toast-icon').textContent=icon;
+  document.getElementById('toast-msg').textContent=msg;
+  t.classList.add('show');
+  clearTimeout(t._t);
+  t._t=setTimeout(()=>t.classList.remove('show'),3000);
+}
+
+document.addEventListener('click',e=>{
+  const p=document.getElementById('detail-panel');
+  if(p.classList.contains('open')&&!p.contains(e.target)&&!e.target.closest('tr')&&!e.target.closest('.modal-overlay')&&!e.target.closest('#insp-modal')) closeDetail();
+});
+
+// ─── SYMPTOM / PARTS DB ───
+const DEFAULT_DB = {
+  '영상 신호 불량': {
+    '영상 없음 (No Video)': {
+      symptoms: [
+        'TX에서 영상 출력 없음',
+        'RX에서 영상 수신 없음',
+        '간헐적으로 영상 끊김',
+        '부팅 후 영상 미출력',
+        'HDMI 입력 인식 안 됨',
+        'SDI 입력 인식 안 됨'
+      ],
+      parts: ['Main PCB (TX)', 'Main PCB (RX)', 'HDMI 커넥터 보드', 'SDI 커넥터 보드', 'FPGA 모듈']
+    },
+    '화질 불량': {
+      symptoms: [
+        '화면 노이즈/아티팩트 발생',
+        '색상 이상 (색 틀어짐)',
+        '화면 떨림/플리커',
+        '해상도 다운스케일',
+        '지연(Latency) 이상 증가',
+        '4K 신호 전송 불가'
+      ],
+      parts: ['Main PCB (TX)', 'Main PCB (RX)', 'RF 모듈', 'HDMI 커넥터 보드', 'SDI 커넥터 보드']
+    },
+    '신호 거리/범위 불량': {
+      symptoms: [
+        '정상 거리보다 짧게 연결됨',
+        '특정 방향에서만 신호 끊김',
+        '벽/장애물 투과 성능 저하',
+        '다른 BOLT와 간섭 발생'
+      ],
+      parts: ['RF 모듈', '안테나 어셈블리', 'Main PCB (TX)', 'Main PCB (RX)']
+    }
+  },
+
+  '페어링 / 연결 불량': {
+    '페어링 안 됨': {
+      symptoms: [
+        'TX-RX 페어링 버튼 무반응',
+        '페어링 시도 시 LED 반응 없음',
+        '페어링 완료 후 연결 안 됨',
+        '기존 페어링 정보 초기화 안 됨'
+      ],
+      parts: ['Main PCB (TX)', 'Main PCB (RX)', 'RF 모듈', '펌웨어 플래시 필요']
+    },
+    '연결 불안정': {
+      symptoms: [
+        '연결 후 수초 내 끊김 반복',
+        'Lock 상태에서 갑자기 Lost',
+        '특정 채널에서만 연결 불안정',
+        'Spectrum 탐색 오작동'
+      ],
+      parts: ['RF 모듈', '안테나 어셈블리', 'Main PCB (TX)', 'Main PCB (RX)', '펌웨어 업데이트 필요']
+    },
+    '앱 / 네트워크 연동 불량': {
+      symptoms: [
+        'BOLT Manager 앱 인식 안 됨',
+        'Sidekick 이더넷 연결 불량',
+        'MDI 포트 인식 안 됨',
+        'IP 설정 저장 안 됨'
+      ],
+      parts: ['MDI/이더넷 커넥터 보드', 'Main PCB (RX)', '펌웨어 업데이트 필요']
+    }
+  },
+
+  '전원 / 배터리 불량': {
+    '전원 안 켜짐': {
+      symptoms: [
+        '전원 버튼 눌러도 무반응',
+        'LED 전혀 점등 안 됨',
+        'Gold Mount 전원 인식 안 됨',
+        'V-Mount 전원 인식 안 됨',
+        'D-Tap 입력 무반응',
+        'USB-C 전원 무반응'
+      ],
+      parts: ['전원 입력 보드', 'Power Management IC', 'Main PCB (TX)', 'Main PCB (RX)', '전원 버튼 어셈블리']
+    },
+    '전원 불안정': {
+      symptoms: [
+        '작동 중 갑자기 꺼짐',
+        '배터리 잔량 표시 오류',
+        '충전 중 과열',
+        '전압 강하 시 리셋',
+        '팬이 지나치게 빠르게 돌아감'
+      ],
+      parts: ['전원 입력 보드', 'Power Management IC', '쿨링 팬', 'Main PCB (TX)', 'Main PCB (RX)']
+    },
+    '충전 불량 (해당 모델)': {
+      symptoms: [
+        'USB-C 충전 안 됨',
+        '충전 LED 미점등',
+        '충전 중 발열 과다'
+      ],
+      parts: ['USB-C 충전 포트', '충전 IC', 'Main PCB']
+    }
+  },
+
+  '물리적 파손': {
+    '커넥터 파손': {
+      symptoms: [
+        'HDMI 포트 핀 휨/파손',
+        'SDI BNC 커넥터 파손',
+        'USB-C 포트 파손',
+        'D-Tap 커넥터 파손',
+        'MDI 포트 파손',
+        'Gold Mount 레일 파손',
+        'V-Mount 레일 파손'
+      ],
+      parts: ['HDMI 커넥터 보드', 'SDI 커넥터 보드', 'USB-C 포트', 'D-Tap 커넥터', 'MDI 커넥터 보드', 'Gold Mount 플레이트', 'V-Mount 플레이트']
+    },
+    '외장/케이스 파손': {
+      symptoms: [
+        '하우징 케이스 크랙/파손',
+        '안테나 힌지 파손',
+        '마운팅 홀 파손',
+        '버튼 함몰/파손',
+        'LCD 상태 표시창 파손'
+      ],
+      parts: ['케이스 어셈블리 (TX)', '케이스 어셈블리 (RX)', '안테나 힌지', '버튼 어셈블리', 'LCD 상태 디스플레이']
+    },
+    '낙하 / 침수 손상': {
+      symptoms: [
+        '낙하 후 전원 불량',
+        '낙하 후 영상 신호 불량',
+        '침수 후 전원 불량',
+        '침수 후 RF 신호 불량',
+        '부식 흔적 발견'
+      ],
+      parts: ['Main PCB (TX)', 'Main PCB (RX)', 'RF 모듈', '전원 입력 보드', '케이스 어셈블리 (TX)', '케이스 어셈블리 (RX)']
+    }
+  },
+
+  '소프트웨어 / 펌웨어': {
+    '펌웨어 문제': {
+      symptoms: [
+        '펌웨어 업데이트 실패',
+        '업데이트 후 부팅 안 됨',
+        '펌웨어 버전 불일치',
+        '설정 초기화 후 오작동',
+        'BOLT Manager에서 인식 안 됨'
+      ],
+      parts: ['펌웨어 재설치 (TX)', '펌웨어 재설치 (RX)', 'Main PCB (TX)', 'Main PCB (RX)']
+    },
+    'LED / 상태 표시 불량': {
+      symptoms: [
+        'LED 상태 표시 오류',
+        '특정 LED 미점등',
+        'LCD 상태창 표시 오류',
+        '버튼 입력 LED 반응 없음'
+      ],
+      parts: ['LED 보드', 'LCD 상태 디스플레이', 'Main PCB (TX)', 'Main PCB (RX)', '버튼 어셈블리']
+    }
+  }
+};
+
+let symptomDB = JSON.parse(localStorage.getItem('rma-symptom-db') || 'null') || JSON.parse(JSON.stringify(DEFAULT_DB));
+function saveDB() { localStorage.setItem('rma-symptom-db', JSON.stringify(symptomDB)); }
+
+function openInspectionPanel(id) {
+  const r = rmaData.find(x=>x.id===id);
+  if (!r) return;
+  selectedId = id;
+  document.getElementById('insp-rma-id').textContent = r.id;
+  document.getElementById('insp-customer').textContent = r.customer;
+  document.getElementById('insp-product-badge').textContent = r.product;
+  document.getElementById('insp-note').value = '';
+  // Reset TX/RX chips
+  document.querySelectorAll('#txrx-chips .chip').forEach(c=>c.classList.remove('active'));
+  document.getElementById('insp-tx-rx').value = '';
+  const insp = r.inspection || {};
+  if (insp.txrx) {
+    const matchBtn = [...document.querySelectorAll('#txrx-chips .chip')].find(b=>b.textContent.includes(insp.txrx.split(' ')[0]));
+    if (matchBtn) { matchBtn.classList.add('active'); document.getElementById('insp-tx-rx').value = insp.txrx; }
+  }
+  renderInspCategories(insp);
+  document.getElementById('insp-modal').classList.add('open');
+}
+
+function renderInspCategories(insp) {
+  const cats = Object.keys(symptomDB);
+  const catSel = document.getElementById('insp-cat');
+  catSel.innerHTML = '<option value="">증상 카테고리 선택...</option>' + cats.map(c=>`<option value="${c}" ${insp.category===c?'selected':''}>${c}</option>`).join('');
+  if (insp.category) {
+    onInspCatChange(insp);
+  } else {
+    document.getElementById('insp-sub-area').innerHTML='';
+    document.getElementById('insp-symptom-area').innerHTML='';
+  }
+  if (insp.note) document.getElementById('insp-note').value = insp.note;
+}
+
+function onInspCatChange(insp={}) {
+  const cat = document.getElementById('insp-cat').value;
+  const subArea = document.getElementById('insp-sub-area');
+  const symptomArea = document.getElementById('insp-symptom-area');
+  if (!cat||!symptomDB[cat]) { subArea.innerHTML=''; symptomArea.innerHTML=''; return; }
+  const subs = Object.keys(symptomDB[cat]);
+  subArea.innerHTML = '<div class="insp-label">세부 분류</div><div class="chip-group">' +
+    subs.map(s=>`<button class="chip ${insp.sub===s?'active':''}" onclick="onInspSubSelect(this,'${s}')">${s}</button>`).join('') + '</div>';
+  if (insp.sub && symptomDB[cat][insp.sub]) {
+    renderSymptoms(cat, insp.sub, insp.symptoms||[]);
+  } else { symptomArea.innerHTML=''; }
+}
+
+function onInspSubSelect(btn, sub) {
+  document.querySelectorAll('#insp-sub-area .chip').forEach(c=>c.classList.remove('active'));
+  btn.classList.add('active');
+  const cat = document.getElementById('insp-cat').value;
+  renderSymptoms(cat, sub, [], []);
+}
+
+function renderSymptoms(cat, sub, selSymptoms=[]) {
+  const data = symptomDB[cat]?.[sub];
+  if (!data) return;
+  const symptomArea = document.getElementById('insp-symptom-area');
+  symptomArea.innerHTML = '<div class="insp-label">증상 선택 <span style="color:var(--text3);font-weight:400">(복수 선택 가능)</span></div>' +
+    '<div class="chip-group">' + data.symptoms.map(s=>`<button class="chip symptom-chip ${selSymptoms.includes(s)?'active':''}" onclick="this.classList.toggle('active')">${s}</button>`).join('') + '</div>' +
+    '<div style="margin-top:8px;display:flex;align-items:center;gap:6px"><input type="text" id="custom-symptom" placeholder="직접 입력..." style="flex:1;padding:6px 10px;font-size:12px"><button class="btn btn-sm btn-secondary" onclick="addCustomSymptom()">추가</button></div>';
+}
+
+function addCustomSymptom() {
+  const inp = document.getElementById('custom-symptom');
+  const val = inp.value.trim(); if (!val) return;
+  const cg = document.querySelector('#insp-symptom-area .chip-group');
+  const btn = document.createElement('button');
+  btn.className = 'chip symptom-chip active'; btn.textContent = val;
+  btn.onclick = function(){ this.classList.toggle('active'); renderPartsFromActive(); };
+  cg.appendChild(btn); inp.value='';
+}
+
+function saveInspection() {
+  if (!selectedId) return;
+  const cat = document.getElementById('insp-cat').value;
+  const sub = document.querySelector('#insp-sub-area .chip.active')?.textContent || '';
+  const symptoms = [...document.querySelectorAll('.symptom-chip.active')].map(c=>c.textContent);
+  const parts = [];
+  const note = document.getElementById('insp-note').value.trim();
+  const r2 = rmaData.find(x=>x.id===selectedId); const boltModel = r2 ? r2.product : '';
+  const txrx = document.getElementById('insp-tx-rx')?.value || '';
+  if (!cat) { showToast('⚠️','증상 카테고리를 선택해주세요'); return; }
+  const idx = rmaData.findIndex(x=>x.id===selectedId);
+  rmaData[idx].inspection = { boltModel, txrx, category:cat, sub, symptoms, parts, note, date:now() };
+  if (symptoms.length) rmaData[idx].symptom = symptoms.join(', ');
+  const modelLabel = boltModel ? boltModel + (txrx ? ' · ' + txrx : '') + ' · ' : '';
+  rmaData[idx].history = [...(rmaData[idx].history||[]), {
+    text:`점검 완료 · ${modelLabel}${cat} › ${sub} · 증상 ${symptoms.length}건`, time:now()
+  }];
+  save(); closeInspModal(); openDetail(selectedId); refreshAll();
+  showToast('🔍','점검 내용이 저장되었습니다');
+}
+
+function selectTxRx(btn, val) {
+  document.querySelectorAll('#txrx-chips .chip').forEach(c=>c.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('insp-tx-rx').value = val;
+}
+
+// ─── PARTS PRICE DB ───
+const DEFAULT_PARTS_PRICE = {
+  'Main PCB (TX)': 580000, 'Main PCB (RX)': 580000,
+  'RF 모듈': 320000, '안테나 어셈블리': 85000,
+  'HDMI 커넥터 보드': 45000, 'SDI 커넥터 보드': 55000,
+  'USB-C 포트': 25000, 'D-Tap 커넥터': 18000,
+  'MDI/이더넷 커넥터 보드': 38000, 'MDI 커넥터 보드': 38000,
+  'Gold Mount 플레이트': 95000, 'V-Mount 플레이트': 95000,
+  '전원 입력 보드': 75000, 'Power Management IC': 120000,
+  '쿨링 팬': 35000, '케이스 어셈블리 (TX)': 110000, '케이스 어셈블리 (RX)': 110000,
+  '안테나 힌지': 22000, '버튼 어셈블리': 18000, 'LCD 상태 디스플레이': 48000,
+  'LED 보드': 15000, 'FPGA 모듈': 280000,
+  'USB-C 충전 포트': 25000, '충전 IC': 65000,
+  '펌웨어 재설치 (TX)': 0, '펌웨어 재설치 (RX)': 0,
+  '펌웨어 업데이트 필요': 0, '펌웨어 플래시 필요': 0,
+};
+let partsPrice = JSON.parse(localStorage.getItem('rma-parts-price') || 'null') || {...DEFAULT_PARTS_PRICE};
+function savePriceDB() { localStorage.setItem('rma-parts-price', JSON.stringify(partsPrice)); }
+
+let quoteRows = [];
+let quoteRmaId = null;
+let quoteCounter = parseInt(localStorage.getItem('rma-quote-counter') || '1');
+
+function openQuoteModal(id) {
+  const r = rmaData.find(x=>x.id===id);
+  if (!r) return;
+  quoteRmaId = id;
+
+  // Header
+  document.getElementById('q-rma-id').textContent = r.id;
+  document.getElementById('q-subtitle').textContent = r.customer + ' · ' + r.product;
+
+  // Auto-fill from RMA data
+  const qNum = 'Q-' + String(quoteCounter).padStart(4,'0');
+  document.getElementById('q-num').value = r.quote?.num || qNum;
+  document.getElementById('q-date').value = r.quote?.date || new Date().toISOString().split('T')[0];
+  document.getElementById('q-customer').value = r.customer;
+  document.getElementById('q-phone').value = r.phone||'';
+  document.getElementById('q-email').value = r.quote?.email || r.email||'';
+  document.getElementById('q-product').value = r.product;
+  document.getElementById('q-serial').value = r.serial||'';
+  document.getElementById('q-symptom').value = r.customerSymptom||r.symptom||'';
+  document.getElementById('q-labor').value = r.quote?.labor || 0;
+  document.getElementById('q-vat').checked = r.quote?.vat !== false;
+  document.getElementById('q-note').value = r.quote?.note || '견적 유효기간: 발행일로부터 30일\n수리 기간: 접수 후 영업일 기준 5~10일 (부품 수급에 따라 변동될 수 있음)';
+
+  // Inspection summary auto-fill
+  const insp = r.inspection;
+  if (insp) {
+    const summary = [insp.category, insp.sub, insp.symptoms?.join(', ')].filter(Boolean).join(' › ');
+    document.getElementById('q-inspection-note').value = r.quote?.inspNote || summary;
+  } else {
+    document.getElementById('q-inspection-note').value = r.quote?.inspNote || '';
+  }
+
+  // Parts rows — from saved quote or auto-populate from inspection
+  if (r.quote?.rows?.length) {
+    quoteRows = r.quote.rows.map(r=>({...r}));
+  } else {
+    quoteRows = [];
+    const parts = insp?.parts || [];
+    parts.forEach(p => {
+      if (p.startsWith('펌웨어')) return; // skip software items
+      quoteRows.push({ name: p, qty: 1, price: partsPrice[p] || 0 });
+    });
+    if (!quoteRows.length) quoteRows.push({ name:'', qty:1, price:0 });
+  }
+
+  renderQuoteRows();
+  document.getElementById('quote-modal').classList.add('open');
+  loadExchangeRates();
+}
+
+
+
+// ─── EXCHANGE RATE ───
+// 송금 기준 환율: exchangerate-api (free tier) + 하나은행 공시 환율 fallback
+const FX_CURRENCIES = ['USD'];
+let fxRates = null;
+let fxLoadedAt = null;
+
+async function loadExchangeRates(force=false) {
+  const banner = document.getElementById('q-fx-rates');
+  const updEl  = document.getElementById('q-fx-updated');
+  if (!banner) return;
+
+  // Cache for 1 hour unless forced
+  const now = Date.now();
+  const cached = localStorage.getItem('rma-fx-cache');
+  if (!force && cached) {
+    try {
+      const obj = JSON.parse(cached);
+      if (now - obj.ts < 3600000) {
+        fxRates = obj.rates;
+        fxLoadedAt = new Date(obj.ts);
+        renderFxBanner();
+        return;
+      }
+    } catch(e) {}
+  }
+
+  banner.innerHTML = '<span style="font-size:12px;color:var(--text3);font-family:var(--mono)">환율 불러오는 중...</span>';
+
+  // Try multiple CORS-friendly APIs in order
+  const APIs = [
+    async () => {
+      const r = await fetch('https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json');
+      const d = await r.json();
+      return d.usd.krw;
+    },
+    async () => {
+      const r = await fetch('https://latest.currency-api.pages.dev/v1/currencies/usd.json');
+      const d = await r.json();
+      return d.usd.krw;
+    },
+    async () => {
+      const r = await fetch('https://open.er-api.com/v6/latest/USD');
+      const d = await r.json();
+      return d.rates.KRW;
+    },
+    async () => {
+      const r = await fetch('https://api.frankfurter.app/latest?from=USD&to=KRW');
+      const d = await r.json();
+      return d.rates.KRW;
+    },
+  ];
+
+  let krw = null;
+  for (const api of APIs) {
+    try {
+      krw = await api();
+      if (krw && krw > 100) break;
+    } catch(e) { continue; }
+  }
+
+  if (!krw) {
+    banner.innerHTML = '<span style="font-size:12px;color:#f87171;font-family:var(--mono)">환율 조회 실패 — 직접 입력해주세요</span>';
+    // Show manual input fallback
+    const updEl2 = document.getElementById('q-fx-updated');
+    if (updEl2) updEl2.innerHTML = '<input type="number" id="q-fx-manual" placeholder="USD 환율 직접입력" style="width:130px;padding:2px 6px;font-size:12px;font-family:var(--mono)" onchange="setManualFx(this.value)">';
+    return;
+  }
+
+  const spread = 0.0175; // 송금 스프레드 약 1.75% (하나/국민은행 기준)
+  fxRates = { USD: Math.round(krw * (1 + spread)), USD_mid: Math.round(krw) };
+  fxLoadedAt = new Date();
+  localStorage.setItem('rma-fx-cache', JSON.stringify({ rates: fxRates, ts: Date.now() }));
+  renderFxBanner();
+}
+
+function setManualFx(val) {
+  const krw = parseFloat(val);
+  if (!krw || krw < 100) return;
+  fxRates = { USD: krw, USD_mid: krw };
+  fxLoadedAt = new Date();
+  localStorage.setItem('rma-fx-cache', JSON.stringify({ rates: fxRates, ts: Date.now() }));
+  renderFxBanner();
+}
+
+function renderFxBanner() {
+  const banner = document.getElementById('q-fx-rates');
+  const updEl  = document.getElementById('q-fx-updated');
+  if (!banner || !fxRates) return;
+
+  const fmt = (n) => n.toLocaleString('ko-KR', {maximumFractionDigits:2});
+  banner.innerHTML = `
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <div style="display:flex;align-items:baseline;gap:5px;padding:4px 12px;background:rgba(59,130,246,0.15);border-radius:20px;border:1px solid rgba(59,130,246,0.3)">
+        <span style="font-size:11px;font-family:var(--mono);font-weight:700;color:#60a5fa">USD 송금</span>
+        <span style="font-size:14px;font-family:var(--mono);font-weight:700;color:var(--text)">${fmt(fxRates['USD'])}</span>
+        <span style="font-size:11px;color:var(--text3)">원</span>
+      </div>
+      <div style="display:flex;align-items:baseline;gap:5px;padding:4px 12px;background:rgba(100,116,139,0.1);border-radius:20px;border:1px solid rgba(100,116,139,0.2)">
+        <span style="font-size:11px;font-family:var(--mono);color:var(--text3)">매매기준</span>
+        <span style="font-size:13px;font-family:var(--mono);color:var(--text2)">${fmt(fxRates['USD_mid'])}</span>
+        <span style="font-size:11px;color:var(--text3)">원</span>
+      </div>
+      <span style="font-size:10px;color:var(--text3)">(스프레드 1.75% 적용)</span>
+    </div>`;
+
+  if (updEl && fxLoadedAt) {
+    const hhmm = fxLoadedAt.toLocaleTimeString('ko-KR', {hour:'2-digit', minute:'2-digit'});
+    const mmdd = (fxLoadedAt.getMonth()+1) + '/' + fxLoadedAt.getDate();
+    updEl.textContent = `기준: ${mmdd} ${hhmm} · 송금 기준`;
+  }
+}
+
+function sendQuoteMail() {
+  saveQuoteToRMA();
+  const q = getQuoteData();
+
+  const to = q.email || '';
+  if (!to) { showToast('⚠️', '이메일 주소를 입력해주세요'); return; }
+
+  const subtotal = q.rows.reduce((s,r)=>s+r.qty*r.price, 0);
+  const beforeVat = subtotal + q.labor;
+  const vat = q.vat ? Math.round(beforeVat * 0.1) : 0;
+  const grand = beforeVat + vat;
+
+  const fmtN = n => Number(n).toLocaleString('ko-KR');
+
+  const subject = `[수리 견적서] ${q.product} - ${q.customer} 고객님 (${q.num})`;
+
+  const partsLines = q.rows
+    .filter(r => r.name)
+    .map(r => `  • ${r.name}  ×${r.qty}  ${fmtN(r.price)}원  =  ${fmtN(r.qty * r.price)}원`)
+    .join('\n');
+
+  const body = [
+    `${q.customer} 고객님, 안녕하세요.`,
+    `요청하신 수리 견적서를 보내드립니다.`,
+    ``,
+    fxRates ? `[환율 송금기준] USD 1$ = ${(fxRates.USD).toLocaleString('ko-KR',{maximumFractionDigits:2})}원` : '',
+    ``,
+    `━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
+    `■ 견적 정보`,
+    `━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
+    `견적번호  : ${q.num}`,
+    `견적일    : ${q.date}`,
+    `고객명    : ${q.customer}`,
+    `연락처    : ${q.phone}`,
+    `제품명    : ${q.product}`,
+    `시리얼    : ${q.serial||'-'}`,
+    ``,
+    `━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
+    `■ 접수 증상`,
+    `━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
+    q.symptom || '-',
+    ``,
+    `━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
+    `■ 점검 / 수리 내역`,
+    `━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
+    q.inspNote || '-',
+    ``,
+    `━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
+    `■ 부품 / 작업 내역`,
+    `━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
+    partsLines || '  (내역 없음)',
+    ``,
+    `━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
+    `■ 견적 금액`,
+    `━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
+    `  부품 공급가 : ${fmtN(subtotal)} 원`,
+    `  공임비      : ${fmtN(q.labor)} 원`,
+    `  합    계    : ${fmtN(beforeVat)} 원`,
+    `  부가세(10%) : ${fmtN(vat)} 원  ${q.vat ? '' : '(VAT 별도)'}`,
+    `  ──────────────────────────`,
+    `  최종 견적   : ${fmtN(grand)} 원`,
+    ``,
+    `━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
+    `■ 비고`,
+    `━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
+    q.note || '-',
+    ``,
+    `문의사항이 있으시면 언제든지 연락 주시기 바랍니다.`,
+    `감사합니다.`,
+  ].join('\n');
+
+  const mailto = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+
+  // mailto URI has ~2000 char limit in some clients — warn if too long
+  if (mailto.length > 8000) {
+    showToast('⚠️', '내용이 길어 일부 메일 앱에서 잘릴 수 있습니다');
+  }
+
+  window.location.href = mailto;
+  setTimeout(() => showToast('✉', `${to} 로 메일 앱이 열렸습니다`), 800);
+}
+
+function closeQuoteModal() { document.getElementById('quote-modal').classList.remove('open'); }
+
+function renderQuoteRows() {
+  const tbody = document.getElementById('q-parts-tbody');
+  tbody.innerHTML = quoteRows.map((row, i) => `
+    <tr style="border-bottom:1px solid var(--border)">
+      <td style="padding:6px 8px">
+        <input type="text" value="${row.name}" placeholder="부품명 / 작업명"
+          style="width:100%;padding:5px 8px;font-size:13px"
+          oninput="quoteRows[${i}].name=this.value;autofillPrice(${i},this.value)">
+      </td>
+      <td style="padding:6px 8px;text-align:center">
+        <input type="number" value="${row.qty}" min="1"
+          style="width:56px;text-align:center;padding:5px 4px;font-size:13px;font-family:var(--mono)"
+          oninput="quoteRows[${i}].qty=parseInt(this.value)||1;recalcQuote()">
+      </td>
+      <td style="padding:6px 8px">
+        <input type="number" value="${row.price}" min="0" step="1000"
+          style="width:100%;text-align:right;padding:5px 8px;font-size:13px;font-family:var(--mono)"
+          id="price-input-${i}"
+          oninput="quoteRows[${i}].price=parseInt(this.value)||0;recalcQuote()">
+      </td>
+      <td style="padding:6px 8px;text-align:right;font-family:var(--mono);font-size:13px;color:var(--text2)" id="q-row-amt-${i}">
+        ${fmt(row.qty * row.price)}
+      </td>
+      <td style="padding:6px 4px;text-align:center">
+        <button onclick="removeQuoteRow(${i})" style="background:none;border:none;color:var(--text3);cursor:pointer;font-size:14px;padding:2px 6px" title="삭제">✕</button>
+      </td>
+    </tr>`).join('');
+  recalcQuote();
+}
+
+function autofillPrice(i, name) {
+  const p = partsPrice[name];
+  if (p !== undefined) {
+    quoteRows[i].price = p;
+    const inp = document.getElementById('price-input-' + i);
+    if (inp) inp.value = p;
+    recalcQuote();
+  }
+}
+
+function addQuoteRow() {
+  quoteRows.push({ name:'', qty:1, price:0 });
+  renderQuoteRows();
+  // Focus last name input
+  setTimeout(()=>{
+    const inputs = document.querySelectorAll('#q-parts-tbody input[type=text]');
+    if (inputs.length) inputs[inputs.length-1].focus();
+  }, 50);
+}
+
+function removeQuoteRow(i) {
+  quoteRows.splice(i, 1);
+  if (!quoteRows.length) quoteRows.push({ name:'', qty:1, price:0 });
+  renderQuoteRows();
+}
+
+function recalcQuote() {
+  quoteRows.forEach((row, i) => {
+    const el = document.getElementById('q-row-amt-' + i);
+    if (el) el.textContent = fmt(row.qty * row.price);
+  });
+  const subtotal = quoteRows.reduce((s, r) => s + r.qty * r.price, 0);
+  const labor = parseInt(document.getElementById('q-labor')?.value || 0) || 0;
+  const beforeVat = subtotal + labor;
+  const useVat = document.getElementById('q-vat')?.checked;
+  const vat = useVat ? Math.round(beforeVat * 0.1) : 0;
+  const grand = beforeVat + vat;
+  document.getElementById('q-subtotal').textContent = fmt(subtotal);
+  document.getElementById('q-total-before-vat').textContent = fmt(beforeVat);
+  document.getElementById('q-vat-amount').textContent = fmt(vat);
+  document.getElementById('q-grand-total').textContent = fmt(grand);
+}
+
+function fmt(n) { return Number(n).toLocaleString('ko-KR') + ' 원'; }
+
+function getQuoteData() {
+  return {
+    num: document.getElementById('q-num').value,
+    date: document.getElementById('q-date').value,
+    customer: document.getElementById('q-customer').value,
+    email: document.getElementById('q-email').value,
+    phone: document.getElementById('q-phone').value,
+    product: document.getElementById('q-product').value,
+    serial: document.getElementById('q-serial').value,
+    symptom: document.getElementById('q-symptom').value,
+    inspNote: document.getElementById('q-inspection-note').value,
+    labor: parseInt(document.getElementById('q-labor').value) || 0,
+    vat: document.getElementById('q-vat').checked,
+    note: document.getElementById('q-note').value,
+    rows: quoteRows.map(r=>({...r})),
+  };
+}
+
+function saveQuoteToRMA() {
+  if (!quoteRmaId) return;
+  const idx = rmaData.findIndex(x=>x.id===quoteRmaId);
+  rmaData[idx].quote = getQuoteData();
+  // Bump counter if new
+  if (!rmaData[idx].quote.saved) {
+    quoteCounter++;
+    localStorage.setItem('rma-quote-counter', quoteCounter);
+    rmaData[idx].quote.saved = true;
+  }
+  save();
+  showToast('💾', '견적서가 저장되었습니다');
+}
+
+function downloadQuoteXlsx() {
+  if (typeof XLSX === 'undefined') { showToast('❌','SheetJS 라이브러리 로드 실패'); return; }
+  saveQuoteToRMA();
+  const q = getQuoteData();
+  const subtotal = q.rows.reduce((s,r)=>s+r.qty*r.price, 0);
+  const beforeVat = subtotal + q.labor;
+  const vat = q.vat ? Math.round(beforeVat * 0.1) : 0;
+  const grand = beforeVat + vat;
+
+  // Build FX rate string for xlsx
+  let fxLine = '';
+  if (fxRates) {
+    const fmt2 = n => n.toLocaleString('ko-KR', {maximumFractionDigits:2});
+    fxLine = `USD 송금환율: ${fmt2(fxRates.USD)}원 / 매매기준: ${fmt2(fxRates.USD_mid)}원 (스프레드 1.75% 적용)`;
+    if (fxLoadedAt) fxLine += `  (${(fxLoadedAt.getMonth()+1)}/${fxLoadedAt.getDate()} 기준)`;
+  }
+  const wb = XLSX.utils.book_new();
+  const ws_data = [
+    ['수리 견적서'],
+    [fxLine||''],
+    [],
+    ['견적번호', q.num, '', '견적일', q.date],
+    ['고객명', q.customer, '', '연락처', q.phone],
+    ['제품명', q.product, '', '시리얼', q.serial],
+    ['접수 증상', q.symptom, '', '', ''],
+    ['점검 내용', q.inspNote, '', '', ''],
+    [],
+    ['No.', '품명', '수량', '단가 (원)', '금액 (원)'],
+    ...q.rows.map((r, i) => [i+1, r.name, r.qty, r.price, r.qty*r.price]),
+    [],
+    ['', '', '', '부품 공급가', subtotal],
+    ['', '', '', '공임비 (작업비)', q.labor],
+    ['', '', '', '합  계', beforeVat],
+    ['', '', '', `부가세 (VAT 10%) ${q.vat?'포함':'미포함'}`, vat],
+    ['', '', '', '최종 견적 금액', grand],
+    [],
+    ['비고'],
+    [q.note],
+  ];
+
+  const ws = XLSX.utils.aoa_to_sheet(ws_data);
+
+  // Column widths
+  ws['!cols'] = [{wch:6},{wch:32},{wch:8},{wch:16},{wch:16}];
+
+  // Merges: title row, info rows cols B-E, note
+  const startRow = 9; // 0-indexed row 8 = 9th row = "No." header
+  ws['!merges'] = [
+    {s:{r:0,c:0},e:{r:0,c:4}},  // Title
+    {s:{r:5,c:1},e:{r:5,c:4}},  // symptom value
+    {s:{r:6,c:1},e:{r:6,c:4}},  // insp note value
+    {s:{r:ws_data.length-1,c:0},e:{r:ws_data.length-1,c:4}}, // note text
+  ];
+
+  XLSX.utils.book_append_sheet(wb, ws, '견적서');
+
+  // Parts price sheet
+  const price_data = [
+    ['부품명', '단가 (원)', '비고'],
+    ...Object.entries(partsPrice).map(([k,v])=>[k, v, ''])
+  ];
+  const ws2 = XLSX.utils.aoa_to_sheet(price_data);
+  ws2['!cols'] = [{wch:32},{wch:14},{wch:20}];
+  XLSX.utils.book_append_sheet(wb, ws2, '부품 단가표');
+
+  XLSX.writeFile(wb, `견적서_${q.num}_${q.customer}_${q.date}.xlsx`);
+  showToast('⬇', '견적서 엑셀이 다운로드됐습니다');
+}
+
+
+function searchBySerial(val) {
+  const q = val.trim().toLowerCase();
+  const clearBtn = document.getElementById('serial-search-clear');
+  const resultEl = document.getElementById('serial-search-result');
+  clearBtn.style.display = q ? 'block' : 'none';
+
+  if (!q) { resultEl.innerHTML = ''; return; }
+
+  const matches = rmaData.filter(r =>
+    (r.serial||'').toLowerCase().includes(q) ||
+    (r.customer||'').toLowerCase().includes(q)
+  );
+
+  if (!matches.length) {
+    resultEl.innerHTML = `<div style="padding:12px 16px;background:var(--surface);border:1px solid var(--border);border-radius:9px;font-size:13px;color:var(--text3)">일치하는 시리얼 번호가 없습니다.</div>`;
+    return;
+  }
+
+  resultEl.innerHTML = `
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:9px;overflow:hidden">
+      <div style="padding:8px 14px;border-bottom:1px solid var(--border);font-size:11px;font-family:var(--mono);color:var(--text3)">
+        ${matches.length}건 검색됨
+      </div>
+      ${matches.map(r => `
+        <div onclick="openDetail('${r.id}')" style="display:flex;align-items:center;gap:14px;padding:11px 16px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .1s" onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background=''">
+          <span style="font-family:var(--mono);font-size:12px;color:var(--accent);min-width:90px">${r.id}</span>
+          <span style="font-size:13px;min-width:80px">${r.customer}</span>
+          <span style="font-family:var(--mono);font-size:12px;color:var(--text2);flex:1">${r.serial||'—'}</span>
+          <span style="font-size:13px;color:var(--text2);flex:1">${r.product}</span>
+          <span class="badge badge-${r.status}">${r.status}</span>
+          <span style="font-family:var(--mono);font-size:11px;color:var(--text3)">${r.date}</span>
+        </div>`).join('')}
+    </div>`;
+}
+
+function clearSerialSearch() {
+  document.getElementById('serial-search').value = '';
+  document.getElementById('serial-search-result').innerHTML = '';
+  document.getElementById('serial-search-clear').style.display = 'none';
+  document.getElementById('serial-search').focus();
+}
+
+function closeInspModal() { document.getElementById('insp-modal').classList.remove('open'); }
+
+
+
+
+
+// ─── WORK MODAL ───
+let workParts = [];
+let workRmaId = null;
+
+function openWorkModal(id) {
+  const r = rmaData.find(x=>x.id===id);
+  if (!r) return;
+  workRmaId = id;
+  document.getElementById('w-rma-id').textContent = r.id;
+  document.getElementById('w-subtitle').textContent = r.customer + ' · ' + r.product;
+  document.getElementById('w-note').value = r.work?.note || '';
+  document.getElementById('w-worker').value = r.work?.worker || r.assignee || '';
+  const completeDateWrap = document.getElementById('w-complete-date-wrap');
+  const completeDateInp  = document.getElementById('w-complete-date');
+  if (r.status === '수리완료') {
+    completeDateWrap.style.display = '';
+    completeDateInp.value = r.work?.completeDate || new Date().toISOString().split('T')[0];
+  } else {
+    completeDateWrap.style.display = 'none';
+    completeDateInp.value = '';
+  }
+  workParts = r.work?.parts ? [...r.work.parts] : [];
+  renderWorkParts();
+  // Auto-load sub areas from inspection category if available
+  const r2 = rmaData.find(x=>x.id===id);
+  const inspCat = r2?.inspection?.category || '';
+  document.getElementById('w-sub-area').innerHTML = '';
+  document.getElementById('w-parts-db-area').innerHTML = '';
+  if (inspCat && symptomDB[inspCat]) {
+    const subs = Object.keys(symptomDB[inspCat]);
+    const inspSub = r2?.inspection?.sub || '';
+    document.getElementById('w-sub-area').innerHTML =
+      '<div class="insp-label" style="font-size:10px">' + inspCat + ' — 세부 분류</div>' +
+      '<div class="chip-group">' +
+      subs.map(s=>`<button class="chip${s===inspSub?' active':''}" onclick="onWorkSubSelect(this,'${s.replace(/'/g,"\\'")}','${inspCat.replace(/'/g,"\\'")}' )">${s}</button>`).join('') +
+      '</div>';
+    if (inspSub && symptomDB[inspCat][inspSub]) {
+      renderWorkDbParts(inspCat, inspSub);
+    }
+  }
+  document.getElementById('work-modal').classList.add('open');
+}
+
+function closeWorkModal() {
+  document.getElementById('work-modal').classList.remove('open');
+}
+
+function onWorkSubSelect(btn, sub, cat) {
+  document.querySelectorAll('#w-sub-area .chip').forEach(c=>c.classList.remove('active'));
+  btn.classList.add('active');
+  renderWorkDbParts(cat, sub);
+}
+
+function renderWorkDbParts(cat, sub) {
+  const data = symptomDB[cat]?.[sub];
+  if (!data) return;
+  const area = document.getElementById('w-parts-db-area');
+  area.innerHTML = '<div class="insp-label" style="font-size:10px;margin-top:4px">부품 선택 <span style="color:var(--text3);font-weight:400">(클릭하여 목록에 추가)</span></div>' +
+    '<div class="parts-grid">' +
+    data.parts.map(p => {
+      const already = workParts.includes(p);
+      return `<label class="part-item ${already?'checked':''}" id="wpi-${p.replace(/[^a-zA-Z0-9]/g,'_')}" onclick="toggleWorkDbPart('${p.replace(/'/g,"\\'")}',this)">` +
+        `<span class="part-icon">🔧</span><span class="part-name">${p}</span></label>`;
+    }).join('') + '</div>';
+}
+
+function toggleWorkDbPart(p, el) {
+  const idx = workParts.indexOf(p);
+  if (idx >= 0) { workParts.splice(idx,1); el.classList.remove('checked'); }
+  else { workParts.push(p); el.classList.add('checked'); }
+  renderWorkParts();
+}
+
+function renderWorkParts() {
+  const area = document.getElementById('w-parts-area');
+  if (!area) return;
+  area.innerHTML = workParts.length
+    ? workParts.map((p,i) =>
+        `<span style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:20px;background:rgba(139,92,246,0.12);border:1px solid rgba(139,92,246,0.25);color:#a78bfa;font-size:12px;font-family:var(--mono)">` +
+        `🔧 ${p}<button onclick="removeWorkPart(${i})" style="background:none;border:none;color:#a78bfa;cursor:pointer;font-size:13px;padding:0 0 0 4px;line-height:1">×</button></span>`
+      ).join('')
+    : '<span style="color:var(--text3);font-size:12px">선택된 부품 없음</span>';
+}
+
+function addWorkPart() {
+  const inp = document.getElementById('w-parts-custom');
+  const val = inp.value.trim();
+  if (!val) return;
+  if (!workParts.includes(val)) { workParts.push(val); renderWorkParts(); }
+  inp.value = '';
+}
+
+function removeWorkPart(i) {
+  workParts.splice(i,1);
+  renderWorkParts();
+  // Uncheck in DB area if visible
+  document.querySelectorAll('#w-parts-db-area .part-item').forEach(el=>{
+    const name = el.querySelector('.part-name')?.textContent||'';
+    if (!workParts.includes(name)) el.classList.remove('checked');
+  });
+}
+
+function saveWork() {
+  const note = document.getElementById('w-note').value.trim();
+  if (!note) { showToast('⚠️','작업 내용을 입력해주세요'); return; }
+  const idx = rmaData.findIndex(x=>x.id===workRmaId);
+  const worker = document.getElementById('w-worker').value.trim();
+  const completeDate = document.getElementById('w-complete-date').value || '';
+  rmaData[idx].work = { note, parts:[...workParts], worker, completeDate, date:now() };
+  rmaData[idx].history = [...(rmaData[idx].history||[]), {
+    text: '작업 기록 · '+(worker||'담당자')+' · '+workParts.length+'개 부품',
+    time: now()
+  }];
+  save(rmaData[idx]);
+  closeWorkModal();
+  openDetail(workRmaId);
+  showToast('✅','작업 내용이 저장되었습니다');
+}
+
+// ─── SHIPPING ───
+function renderShippingContent(r) {
+  const el = document.getElementById('d-shipping-content');
+  if (!el) return;
+  const s = r.shipping;
+  if (s && (s.date || s.tracking)) {
+    const shipped = s.date ? true : false;
+    el.innerHTML = `
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;align-items:center;gap:8px">
+          <span style="padding:4px 12px;border-radius:20px;background:rgba(99,102,241,0.15);border:1px solid rgba(99,102,241,0.3);color:#818cf8;font-size:12px;font-family:var(--mono);font-weight:700">
+            📦 출고완료
+          </span>
+        </div>
+        ${s.date ? `<div><span style="font-size:10px;color:var(--text3);font-family:var(--mono)">출고일 </span><span style="font-size:13px;font-family:var(--mono);color:var(--text)">${s.date}</span></div>` : ''}
+        ${s.tracking ? `<div style="display:flex;align-items:center;gap:8px">
+          <div><span style="font-size:10px;color:var(--text3);font-family:var(--mono)">운송장 번호 </span><span style="font-size:13px;font-family:var(--mono);color:#818cf8;font-weight:600">${s.tracking}</span></div>
+          <button onclick="copyTracking('${s.tracking}')" style="background:none;border:1px solid rgba(99,102,241,0.3);border-radius:5px;color:#818cf8;font-size:10px;padding:2px 7px;cursor:pointer">복사</button>
+        </div>` : ''}
+        ${s.carrier ? `<div><span style="font-size:10px;color:var(--text3);font-family:var(--mono)">택배사 </span><span style="font-size:13px;color:var(--text2)">${s.carrier}</span></div>` : ''}
+        ${s.note ? `<div><span style="font-size:10px;color:var(--text3);font-family:var(--mono)">메모 </span><span style="font-size:13px;color:var(--text2)">${s.note}</span></div>` : ''}
+      </div>`;
+  } else {
+    el.innerHTML = '<div style="color:var(--text3);font-size:13px">아직 출고 정보가 없습니다.</div>';
+  }
+}
+
+function copyTracking(val) {
+  navigator.clipboard?.writeText(val).then(()=>showToast('📋','운송장 번호가 복사됐습니다'));
+}
+
+function openShippingEdit() {
+  const r = rmaData.find(x=>x.id===selectedId);
+  if (!r) return;
+  const s = r.shipping || {};
+  const el = document.getElementById('d-shipping-content');
+  el.innerHTML = `
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div>
+          <div class="insp-label" style="font-size:10px">출고일</div>
+          <input type="date" id="ship-date" value="${s.date||new Date().toISOString().split('T')[0]}" style="width:100%;padding:6px 10px;font-size:13px">
+        </div>
+        <div>
+          <div class="insp-label" style="font-size:10px">택배사</div>
+          <select id="ship-carrier" style="width:100%;padding:6px 10px;font-size:13px">
+            <option value="">선택...</option>
+            <option ${s.carrier==='CJ대한통운'?'selected':''}>CJ대한통운</option>
+            <option ${s.carrier==='한진택배'?'selected':''}>한진택배</option>
+            <option ${s.carrier==='롯데택배'?'selected':''}>롯데택배</option>
+            <option ${s.carrier==='우체국택배'?'selected':''}>우체국택배</option>
+            <option ${s.carrier==='로젠택배'?'selected':''}>로젠택배</option>
+            <option ${s.carrier==='직접수령'?'selected':''}>직접수령</option>
+            <option ${s.carrier==='기타'?'selected':''}>기타</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <div class="insp-label" style="font-size:10px">운송장 번호</div>
+        <input type="text" id="ship-tracking" value="${s.tracking||''}" placeholder="운송장 번호 입력" style="width:100%;padding:6px 10px;font-size:13px;font-family:var(--mono)">
+      </div>
+      <div>
+        <div class="insp-label" style="font-size:10px">메모</div>
+        <input type="text" id="ship-note" value="${s.note||''}" placeholder="출고 메모..." style="width:100%;padding:6px 10px;font-size:13px">
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn btn-sm btn-secondary" onclick="openDetail(selectedId)">취소</button>
+        <button class="btn btn-sm" style="background:rgba(99,102,241,0.9);color:#fff;font-weight:600" onclick="saveShipping()">저장</button>
+      </div>
+    </div>`;
+}
+
+function saveShipping() {
+  const idx = rmaData.findIndex(x=>x.id===selectedId);
+  if (idx < 0) return;
+  const date     = document.getElementById('ship-date').value;
+  const tracking = document.getElementById('ship-tracking').value.trim();
+  const carrier  = document.getElementById('ship-carrier').value;
+  const note     = document.getElementById('ship-note').value.trim();
+  rmaData[idx].shipping = { date, tracking, carrier, note };
+  rmaData[idx].history = [...(rmaData[idx].history||[]), {
+    text: `출고 완료 · ${carrier||''}${tracking?' · '+tracking:''}`,
+    time: now()
+  }];
+  save(rmaData[rmaData.findIndex(x=>x.id===selectedId)]);
+  openDetail(selectedId);
+  showToast('📦','출고 정보가 저장됐습니다');
+}
+
+// ─── 수리 메뉴얼 ───
+let manualDB = JSON.parse(localStorage.getItem('rma-manual-db') || '[]');
+// manualDB: [{id, title, url, product, note}]
+
+function saveManualDB() {
+  localStorage.setItem('rma-manual-db', JSON.stringify(manualDB));
+}
+
+function renderManualContent(r) {
+  const el = document.getElementById('d-manual-content');
+  if (!el) return;
+  // 제품명 매칭 or 전체 메뉴얼
+  const matched = manualDB.filter(m => !m.product || r.product.includes(m.product) || m.product === '전체');
+  if (!matched.length) {
+    el.innerHTML = '<div style="color:var(--text3);font-size:13px">등록된 메뉴얼이 없습니다. 메뉴얼 관리 버튼으로 추가하세요.</div>';
+    return;
+  }
+  el.innerHTML = matched.map(m => `
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:rgba(14,165,233,0.06);border:1px solid rgba(14,165,233,0.15);border-radius:7px;margin-bottom:6px">
+      <div>
+        <div style="font-size:13px;color:var(--text);font-weight:500">📄 ${m.title}</div>
+        ${m.product ? `<div style="font-size:11px;color:var(--text3);font-family:var(--mono);margin-top:2px">${m.product}</div>` : ''}
+        ${m.note ? `<div style="font-size:11px;color:var(--text3);margin-top:2px">${m.note}</div>` : ''}
+      </div>
+      <div style="display:flex;gap:6px">
+        ${m.url ? `<a href="${m.url}" target="_blank" style="padding:4px 10px;border-radius:6px;background:rgba(14,165,233,0.15);color:#38bdf8;font-size:11px;text-decoration:none;border:1px solid rgba(14,165,233,0.3)">열기 ↗</a>` : ''}
+      </div>
+    </div>`).join('');
+}
+
+function openManualManager() {
+  const overlay = document.createElement('div');
+  overlay.id = 'manual-mgr-overlay';
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:300;display:flex;align-items:center;justify-content:center';
+  overlay.innerHTML = `
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;width:520px;max-height:85vh;display:flex;flex-direction:column">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border)">
+        <div style="font-size:15px;font-weight:700;color:var(--text)">📋 수리 메뉴얼 관리</div>
+        <button onclick="closeManualManager()" style="background:none;border:none;color:var(--text3);font-size:18px;cursor:pointer">✕</button>
+      </div>
+      <div style="overflow:auto;padding:16px 20px;flex:1;display:flex;flex-direction:column;gap:12px">
+        <!-- 추가 폼 -->
+        <div style="border:1px solid rgba(14,165,233,0.2);border-radius:8px;padding:12px;background:rgba(14,165,233,0.03)">
+          <div class="insp-label" style="color:#38bdf8;margin-bottom:10px">+ 새 메뉴얼 추가</div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <input type="text" id="m-title" placeholder="제목 (예: BOLT 4K 영상 불량 점검)" style="width:100%;padding:7px 10px;font-size:13px">
+            <input type="text" id="m-url" placeholder="URL (예: https://...pdf 또는 Google Drive 링크)" style="width:100%;padding:7px 10px;font-size:13px;font-family:var(--mono)">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <input type="text" id="m-product" placeholder="제품 (예: BOLT 4K, 전체)" style="padding:7px 10px;font-size:13px">
+              <input type="text" id="m-note" placeholder="메모 (선택)" style="padding:7px 10px;font-size:13px">
+            </div>
+            <button class="btn btn-sm" style="background:rgba(14,165,233,0.9);color:#fff;font-weight:600;align-self:flex-end" onclick="addManual()">추가</button>
+          </div>
+        </div>
+        <!-- 목록 -->
+        <div id="manual-list"></div>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  renderManualList();
+}
+
+function closeManualManager() {
+  document.getElementById('manual-mgr-overlay')?.remove();
+  // 패널 새로고침
+  const r = rmaData.find(x=>x.id===selectedId);
+  if (r) renderManualContent(r);
+}
+
+function renderManualList() {
+  const el = document.getElementById('manual-list');
+  if (!el) return;
+  if (!manualDB.length) {
+    el.innerHTML = '<div style="color:var(--text3);font-size:13px;text-align:center;padding:12px">등록된 메뉴얼이 없습니다</div>';
+    return;
+  }
+  el.innerHTML = manualDB.map((m,i) => `
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:7px;margin-bottom:6px">
+      <div>
+        <div style="font-size:13px;font-weight:500">📄 ${m.title}</div>
+        <div style="font-size:11px;color:var(--text3);font-family:var(--mono);margin-top:2px">${m.product||'전체'} ${m.note?'· '+m.note:''}</div>
+      </div>
+      <div style="display:flex;gap:6px">
+        ${m.url?`<a href="${m.url}" target="_blank" style="padding:3px 8px;border-radius:5px;background:rgba(14,165,233,0.12);color:#38bdf8;font-size:11px;text-decoration:none">열기</a>`:''}
+        <button onclick="deleteManual(${i})" style="padding:3px 8px;border-radius:5px;background:rgba(239,68,68,0.12);color:#f87171;font-size:11px;border:none;cursor:pointer">삭제</button>
+      </div>
+    </div>`).join('');
+}
+
+function addManual() {
+  const title   = document.getElementById('m-title').value.trim();
+  const url     = document.getElementById('m-url').value.trim();
+  const product = document.getElementById('m-product').value.trim();
+  const note    = document.getElementById('m-note').value.trim();
+  if (!title) { showToast('⚠️','제목을 입력해주세요'); return; }
+  manualDB.push({ id: Date.now().toString(), title, url, product, note });
+  saveManualDB();
+  document.getElementById('m-title').value = '';
+  document.getElementById('m-url').value = '';
+  document.getElementById('m-product').value = '';
+  document.getElementById('m-note').value = '';
+  renderManualList();
+  showToast('✅','메뉴얼이 추가됐습니다');
+}
+
+function deleteManual(i) {
+  manualDB.splice(i, 1);
+  saveManualDB();
+  renderManualList();
+}
+</script>
+</body>
+</html>
